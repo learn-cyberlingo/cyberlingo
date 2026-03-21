@@ -1449,14 +1449,23 @@ function renderChallengeStep() {
   challengeCelebration.classList.add("hidden");
   challengeScreen.classList.remove("is-correct");
   run.selectedOption = null;
+  run.shuffledOptions = [];
   run.awaitingAdvance = false;
   challengeCheck.disabled = true;
 
-  current.challenge.options.forEach((optionText, optionIndex) => {
+  const shuffledOptions = shuffleArray(
+    current.challenge.options.map((optionText, optionIndex) => ({
+      text: optionText,
+      isCorrect: optionIndex === current.challenge.answer
+    }))
+  );
+  run.shuffledOptions = shuffledOptions;
+
+  shuffledOptions.forEach((option, optionIndex) => {
     const optionBtn = document.createElement("button");
     optionBtn.type = "button";
     optionBtn.className = "ghost-btn challenge-option-btn";
-    optionBtn.textContent = optionText;
+    optionBtn.textContent = option.text;
     optionBtn.dataset.optionIndex = String(optionIndex);
     optionBtn.addEventListener("click", () => {
       if (!state.activeChallengeRun || state.activeChallengeRun.awaitingAdvance) {
@@ -1488,13 +1497,15 @@ function submitChallengeAnswer() {
   run.awaitingAdvance = true;
   challengeCheck.disabled = true;
   const alreadyComplete = isQuestionDone(current.challenge.id);
-  const correct = run.selectedOption === current.challenge.answer;
+  const selected = run.shuffledOptions?.[run.selectedOption];
+  const correct = Boolean(selected?.isCorrect);
   const buttons = Array.from(challengeOptions.querySelectorAll("button"));
+  const correctIndex = run.shuffledOptions.findIndex((option) => option.isCorrect);
 
   buttons.forEach((btn) => {
     btn.disabled = true;
     const index = Number(btn.dataset.optionIndex);
-    if (index === current.challenge.answer) {
+    if (index === correctIndex) {
       btn.classList.add("is-correct");
     }
     if (!correct && index === run.selectedOption) {
@@ -1531,7 +1542,7 @@ function submitChallengeAnswer() {
       }
     }
   } else {
-    const correctAnswer = current.challenge.options[current.challenge.answer] || "";
+    const correctAnswer = run.shuffledOptions?.find((option) => option.isCorrect)?.text || "";
     challengeStatus.textContent = `${t().incorrectNoXp} ${tr("incorrectTeach", { answer: correctAnswer })}`;
   }
 
