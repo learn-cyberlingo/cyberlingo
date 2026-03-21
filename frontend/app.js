@@ -41,20 +41,25 @@ const I18N = {
     streak: "Streak",
     xp: "XP",
     rank: "Rank",
-    rookie: "Rookie",
-    agent: "Agent",
-    elite: "Elite",
+    rookie: "Cadet",
+    agent: "Soldier",
+    elite: "Officer",
     patentRecruit: "Recruit",
     patentPrivate: "Private",
     patentSpecialist: "Specialist",
     patentCorporal: "Corporal",
     patentSergeant: "Sergeant",
+    patentWarrant: "Warrant Officer",
     patentChief: "Chief Sergeant",
     patentLieutenant: "Lieutenant",
     patentMajor: "Major",
+    patentLtColonel: "Lieutenant Colonel",
     patentColonel: "Colonel",
     patentBrigadier: "Brigadier",
     patentCaptain: "Captain",
+    patentMajorGeneral: "Major General",
+    patentLtGeneral: "Lieutenant General",
+    patentMarshal: "Marshal",
     patentGeneral: "General",
     moduleLocked: "Module locked",
     menuLearn: "Learn",
@@ -126,20 +131,25 @@ const I18N = {
     streak: "Sequência",
     xp: "XP",
     rank: "Patente",
-    rookie: "Recruta",
-    agent: "Agente",
-    elite: "Elite",
+    rookie: "Cadete",
+    agent: "Soldado",
+    elite: "Oficial",
     patentRecruit: "Recruta",
     patentPrivate: "Soldado",
     patentSpecialist: "Especialista",
     patentCorporal: "Cabo",
     patentSergeant: "Sargento",
+    patentWarrant: "Suboficial",
     patentChief: "Subtenente",
     patentLieutenant: "Tenente",
     patentMajor: "Major",
+    patentLtColonel: "Tenente-Coronel",
     patentColonel: "Coronel",
     patentBrigadier: "Brigadeiro",
     patentCaptain: "Capitão",
+    patentMajorGeneral: "Major-General",
+    patentLtGeneral: "Tenente-General",
+    patentMarshal: "Marechal",
     patentGeneral: "General",
     moduleLocked: "Módulo bloqueado",
     menuLearn: "Aprender",
@@ -211,20 +221,25 @@ const I18N = {
     streak: "Racha",
     xp: "XP",
     rank: "Rango",
-    rookie: "Novato",
-    agent: "Agente",
-    elite: "Elite",
+    rookie: "Cadete",
+    agent: "Soldado",
+    elite: "Oficial",
     patentRecruit: "Recluta",
     patentPrivate: "Soldado",
     patentSpecialist: "Especialista",
     patentCorporal: "Cabo",
     patentSergeant: "Sargento",
+    patentWarrant: "Suboficial",
     patentChief: "Subteniente",
     patentLieutenant: "Teniente",
     patentMajor: "Mayor",
+    patentLtColonel: "Teniente Coronel",
     patentColonel: "Coronel",
     patentBrigadier: "Brigadier",
     patentCaptain: "Capitán",
+    patentMajorGeneral: "General de División",
+    patentLtGeneral: "Teniente General",
+    patentMarshal: "Mariscal",
     patentGeneral: "General",
     moduleLocked: "Módulo bloqueado",
     menuLearn: "Aprender",
@@ -1028,37 +1043,52 @@ function getTotalXp() {
 
 function getPatentByXp(xp) {
   const value = Number(xp || 0);
-  if (value >= 4200) {
+  if (value >= 7000) {
+    return { emoji: "🪙", label: t().patentMarshal };
+  }
+  if (value >= 6000) {
+    return { emoji: "🦅", label: t().patentLtGeneral };
+  }
+  if (value >= 5200) {
+    return { emoji: "🏅", label: t().patentMajorGeneral };
+  }
+  if (value >= 4500) {
     return { emoji: "🦅", label: t().patentGeneral };
   }
-  if (value >= 3400) {
+  if (value >= 3900) {
     return { emoji: "🏵️", label: t().patentBrigadier };
+  }
+  if (value >= 3300) {
+    return { emoji: "🎖️", label: t().patentLtColonel };
   }
   if (value >= 2800) {
     return { emoji: "🎖️", label: t().patentColonel };
   }
-  if (value >= 2200) {
+  if (value >= 2400) {
     return { emoji: "🧭", label: t().patentMajor };
   }
-  if (value >= 1700) {
+  if (value >= 2000) {
     return { emoji: "🎖️", label: t().patentCaptain };
   }
-  if (value >= 1300) {
+  if (value >= 1600) {
     return { emoji: "⭐", label: t().patentLieutenant };
   }
-  if (value >= 900) {
+  if (value >= 1200) {
     return { emoji: "🛡️", label: t().patentChief };
   }
-  if (value >= 600) {
+  if (value >= 900) {
+    return { emoji: "🪖", label: t().patentWarrant };
+  }
+  if (value >= 650) {
     return { emoji: "🛡️", label: t().patentSergeant };
   }
-  if (value >= 380) {
+  if (value >= 450) {
     return { emoji: "🪖", label: t().patentCorporal };
   }
-  if (value >= 220) {
+  if (value >= 280) {
     return { emoji: "🎯", label: t().patentSpecialist };
   }
-  if (value >= 100) {
+  if (value >= 130) {
     return { emoji: "🫡", label: t().patentPrivate };
   }
   return { emoji: "🎗️", label: t().patentRecruit };
