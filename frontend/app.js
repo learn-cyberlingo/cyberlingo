@@ -808,28 +808,6 @@ function applyStreakDecay() {
   }
 }
 
-function registerLessonActivity() {
-  const previousStreak = Math.max(0, Number(state.currentStreak) || 0);
-  const today = getTodayDayStamp();
-  const daysSince = daysSinceLastLesson();
-
-  if (daysSince === null) {
-    state.currentStreak = 1;
-  } else if (daysSince === 1) {
-    state.currentStreak += 1;
-  } else if (daysSince >= 2) {
-    state.currentStreak = 1;
-  }
-
-  state.lastLessonDay = today;
-
-  const nextStreak = Math.max(0, Number(state.currentStreak) || 0);
-  const streakIncreased = nextStreak > previousStreak;
-  return {
-    streakIncreased
-  };
-}
-
 async function apiRequest(path, { method = "GET", body, auth = false } = {}) {
   const headers = { "Content-Type": "application/json" };
 
@@ -940,7 +918,7 @@ function buildChallengeCatalog(challenges) {
       id: String(row.id),
       question: questionText,
       options,
-      answer: Number(row.correct_option_index),
+      answer: Number.isInteger(Number(row.correct_option_index)) ? Number(row.correct_option_index) : null,
       questionIndex: Number(row.question_index || 0)
     });
   });
@@ -1380,6 +1358,7 @@ function renderChallengeStep() {
   const shuffledOptions = shuffleArray(
     current.challenge.options.map((optionText, optionIndex) => ({
       text: optionText,
+      originalIndex: optionIndex,
       isCorrect: optionIndex === current.challenge.answer
     }))
   );
@@ -1407,7 +1386,7 @@ function renderChallengeStep() {
   playChallengeTransition();
 }
 
-function submitChallengeAnswer() {
+async function submitChallengeAnswer() {
   const run = state.activeChallengeRun;
   if (!run || run.awaitingAdvance) {
     return;
@@ -1420,11 +1399,63 @@ function submitChallengeAnswer() {
 
   run.awaitingAdvance = true;
   challengeCheck.disabled = true;
-  const alreadyComplete = isQuestionDone(current.challenge.id);
   const selected = run.shuffledOptions?.[run.selectedOption];
-  const correct = Boolean(selected?.isCorrect);
   const buttons = Array.from(challengeOptions.querySelectorAll("button"));
-  const correctIndex = run.shuffledOptions.findIndex((option) => option.isCorrect);
+
+  const questionId = Number(current.challenge.id);
+  const canValidateOnServer = state.currentUser && Number.isInteger(questionId) && questionId > 0;
+
+  let correct = false;
+  let alreadyComplete = false;
+  let correctOptionIndex = run.shuffledOptions.find((option) => option.isCorrect)?.originalIndex;
+  let correctOptionText = run.shuffledOptions?.find((option) => option.isCorrect)?.text || "";
+  let awards = {
+    questions_xp: 0,
+    streak_bonus_xp: 0,
+    level_bonus_xp: 0
+  };
+
+  if (canValidateOnServer) {
+    try {
+      const data = await apiRequest("/api/challenges/answer", {
+        method: "POST",
+        auth: true,
+        body: {
+          question_id: questionId,
+          selected_option_index: Number(selected?.originalIndex)
+        }
+      });
+      correct = Boolean(data?.correct);
+      alreadyComplete = Boolean(data?.already_completed);
+      correctOptionIndex = Number(data?.correct_option_index);
+      correctOptionText = String(data?.correct_option_text || "");
+      awards = {
+        questions_xp: Number(data?.awards?.questions_xp || 0),
+        streak_bonus_xp: Number(data?.awards?.streak_bonus_xp || 0),
+        level_bonus_xp: Number(data?.awards?.level_bonus_xp || 0)
+      };
+
+      const stats = data?.stats || {};
+      state.serverXp = Number(stats.xp || state.serverXp || 0);
+      state.currentStreak = Math.max(0, Number(stats.streak || state.currentStreak || 0));
+      state.completedLevels = Math.max(0, Number(stats.levels_completed || state.completedLevels || 0));
+    } catch (error) {
+      run.awaitingAdvance = false;
+      challengeCheck.disabled = false;
+      buttons.forEach((btn) => {
+        btn.disabled = false;
+      });
+      challengeStatus.textContent = error instanceof Error ? error.message : "Could not validate answer.";
+      return;
+    }
+  } else {
+    alreadyComplete = isQuestionDone(current.challenge.id);
+    correct = Boolean(selected?.isCorrect);
+  }
+
+  const correctIndex = run.shuffledOptions.findIndex(
+    (option) => option.originalIndex === correctOptionIndex || option.isCorrect
+  );
 
   buttons.forEach((btn) => {
     btn.disabled = true;
@@ -1442,15 +1473,30 @@ function submitChallengeAnswer() {
     challengeCelebration.classList.remove("hidden");
     challengeStatus.textContent = alreadyComplete
       ? `${t().correctCelebrate} ${t().correctAlready}`
-      : t().correctCelebrate;
+      : `${t().correctCelebrate} ${tr("correctWithXp", { xp: Math.max(0, Number(awards.questions_xp || 0)) })}`;
     if (!alreadyComplete) {
       state.lessonProgress[current.challenge.id] = true;
-      registerLessonActivity();
       recomputeProgress();
+
+      const bonusMessages = [];
+      if (awards.streak_bonus_xp > 0) {
+        bonusMessages.push(tr("streakBonusWithXp", {
+          streak: state.currentStreak,
+          xp: awards.streak_bonus_xp
+        }));
+      }
+      if (awards.level_bonus_xp > 0) {
+        bonusMessages.push(tr("levelBonusWithXp", {
+          level: state.completedLevels,
+          xp: awards.level_bonus_xp
+        }));
+      }
+      if (bonusMessages.length) {
+        challengeStatus.textContent = `${challengeStatus.textContent} • ${bonusMessages.join(" • ")}`;
+      }
     }
   } else {
-    const correctAnswer = run.shuffledOptions?.find((option) => option.isCorrect)?.text || "";
-    challengeStatus.textContent = `${t().incorrectNoXp} ${tr("incorrectTeach", { answer: correctAnswer })}`;
+    challengeStatus.textContent = `${t().incorrectNoXp} ${tr("incorrectTeach", { answer: correctOptionText })}`;
   }
 
   const donePercent = Math.round(((run.index + 1) / run.items.length) * 100);
@@ -1652,48 +1698,12 @@ async function syncStats() {
     return;
   }
 
-  const completedQuestionIds = Object.entries(state.lessonProgress)
-    .filter(([, done]) => Boolean(done))
-    .map(([id]) => Number(id))
-    .filter((id) => Number.isInteger(id) && id > 0);
-
-  applyStreakDecay();
-  const streak = Math.max(0, Number(state.currentStreak) || 0);
-
   try {
-    const data = await apiRequest("/api/stats/me", {
-      method: "PATCH",
-      auth: true,
-      body: {
-        completed_question_ids: completedQuestionIds,
-        streak
-      }
-    });
+    const data = await apiRequest("/api/stats/me", { auth: true });
     const stats = data?.stats || {};
     state.serverXp = Number(stats.xp || 0);
     state.currentStreak = Math.max(0, Number(stats.streak || 0));
     state.completedLevels = Math.max(0, Number(stats.levels_completed || 0));
-
-    const awards = data?.awards || {};
-    const rewardMessages = [];
-    const streakBonusXp = Number(awards.streak_bonus_xp || 0);
-    const levelBonusXp = Number(awards.level_bonus_xp || 0);
-
-    if (streakBonusXp > 0) {
-      rewardMessages.push(tr("streakBonusWithXp", {
-        streak: state.currentStreak,
-        xp: streakBonusXp
-      }));
-    }
-    if (levelBonusXp > 0) {
-      rewardMessages.push(tr("levelBonusWithXp", {
-        level: state.completedLevels,
-        xp: levelBonusXp
-      }));
-    }
-    if (rewardMessages.length) {
-      setLessonFeedback(rewardMessages.join(" • "));
-    }
 
     const ranking = await apiRequest("/api/ranking", { auth: false });
     renderRanking(ranking);

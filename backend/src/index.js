@@ -292,30 +292,6 @@ function mustAllowOrigin(request, env) {
   return isOriginAllowed(origin, env);
 }
 
-function parseCompletedQuestionIds(input) {
-  if (!Array.isArray(input)) {
-    return [];
-  }
-  const out = [];
-  const seen = new Set();
-  for (const raw of input) {
-    const id = Number(raw);
-    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) {
-      continue;
-    }
-    out.push(id);
-    seen.add(id);
-    if (out.length >= 500) {
-      break;
-    }
-  }
-  return out;
-}
-
-function placeholders(count) {
-  return Array.from({ length: count }, () => "?").join(", ");
-}
-
 async function getUserByEmail(db, email) {
   return db
     .prepare(
@@ -511,9 +487,7 @@ async function listChallenges(db, { level, topicKey } = {}) {
        option_a,
        option_b,
        option_c,
-       option_d,
-       correct_option_index,
-       xp
+       option_d
      FROM challenge_questions
      ${whereSql}
      ORDER BY level_no, topic_key, question_index`
@@ -586,7 +560,8 @@ export default {
               "GET /api/topics",
               "GET /api/levels",
               "GET /api/topics/:topicId/lessons",
-              "GET /api/challenges?level=1&topic_key=programming_languages"
+              "GET /api/challenges?level=1&topic_key=programming_languages",
+              "POST /api/challenges/answer"
             ]
           },
           200,
@@ -849,176 +824,9 @@ export default {
         if (!user) {
           return withError("Unauthorized.", 401, request, env);
         }
-
-        const body = await parseJson(request);
-        const completedQuestionIds = parseCompletedQuestionIds(body?.completed_question_ids);
-        const requestedStreak = Number(body?.streak);
-
-        const currentStats = await db
-          .prepare(
-            `SELECT xp, levels_completed, streak, unixepoch(updated_at) AS updated_at_epoch
-             FROM user_stats
-             WHERE user_id = ?`
-          )
-          .bind(user.id)
-          .first();
-
-        const currentXp = Number(currentStats?.xp || 0);
-        const currentLevels = Number(currentStats?.levels_completed || 0);
-        const currentStreak = Number(currentStats?.streak || 0);
-        const lastStatsEpoch = Number(currentStats?.updated_at_epoch || 0);
-        const todayDay = utcDayStampFromSeconds(Math.floor(Date.now() / 1000));
-        const lastStatsDay = lastStatsEpoch > 0 ? utcDayStampFromSeconds(lastStatsEpoch) : null;
-        const daysSince = lastStatsDay === null ? null : todayDay - lastStatsDay;
-
-        let xpGain = 0;
-        if (completedQuestionIds.length > 0) {
-          const existingSql = `SELECT question_id
-                               FROM user_challenge_completions
-                               WHERE user_id = ?
-                                 AND question_id IN (${placeholders(completedQuestionIds.length)})`;
-          const existingRows = await db
-            .prepare(existingSql)
-            .bind(user.id, ...completedQuestionIds)
-            .all();
-          const existingIds = new Set((existingRows.results || []).map((row) => Number(row.question_id)));
-          const candidateIds = completedQuestionIds.filter((id) => !existingIds.has(id));
-
-          if (candidateIds.length > 0) {
-            const questionsSql = `SELECT id, xp
-                                  FROM challenge_questions
-                                  WHERE id IN (${placeholders(candidateIds.length)})`;
-            const questionsRows = await db
-              .prepare(questionsSql)
-              .bind(...candidateIds)
-              .all();
-            const xpByQuestionId = new Map(
-              (questionsRows.results || []).map((row) => [Number(row.id), Number(row.xp || 0)])
-            );
-
-            for (const questionId of candidateIds) {
-              const questionXp = Number(xpByQuestionId.get(questionId) || 0);
-              if (questionXp <= 0) {
-                continue;
-              }
-              const insertCompletion = await db
-                .prepare(
-                  `INSERT OR IGNORE INTO user_challenge_completions (user_id, question_id)
-                   VALUES (?, ?)`
-                )
-                .bind(user.id, questionId)
-                .run();
-              if (Number(insertCompletion?.meta?.changes || 0) > 0) {
-                xpGain += questionXp;
-              }
-            }
-          }
-        }
-
-        let levelBonusXp = 0;
-        let nextLevels = currentLevels;
-        const perLevelProgress = await db
-          .prepare(
-            `SELECT challenge_questions.level_no,
-                    COUNT(DISTINCT challenge_questions.id) AS required_count,
-                    COUNT(DISTINCT user_challenge_completions.question_id) AS done_count
-             FROM challenge_questions
-             LEFT JOIN user_challenge_completions
-               ON user_challenge_completions.question_id = challenge_questions.id
-              AND user_challenge_completions.user_id = ?
-             GROUP BY challenge_questions.level_no
-             ORDER BY challenge_questions.level_no`
-          )
-          .bind(user.id)
-          .all();
-
-        for (const row of perLevelProgress.results || []) {
-          const levelNo = Number(row.level_no);
-          const requiredCount = Number(row.required_count || 0);
-          const doneCount = Number(row.done_count || 0);
-          if (!Number.isInteger(levelNo) || levelNo < 1 || levelNo > 6) {
-            continue;
-          }
-          if (requiredCount <= 0 || doneCount < requiredCount) {
-            continue;
-          }
-          const insertLevel = await db
-            .prepare(
-              `INSERT OR IGNORE INTO user_level_completions (user_id, level_no)
-               VALUES (?, ?)`
-            )
-            .bind(user.id, levelNo)
-            .run();
-          if (Number(insertLevel?.meta?.changes || 0) > 0) {
-            levelBonusXp += LEVEL_COMPLETE_BONUS_XP;
-          }
-        }
-
-        const levelCountRow = await db
-          .prepare(
-            `SELECT COUNT(*) AS completed_levels
-             FROM user_level_completions
-             WHERE user_id = ?`
-          )
-          .bind(user.id)
-          .first();
-        nextLevels = Number(levelCountRow?.completed_levels || 0);
-        const nextXp = currentXp + xpGain + levelBonusXp;
-
-        let nextStreak = currentStreak;
-        if (Number.isInteger(requestedStreak) && requestedStreak >= 0) {
-          // Server-enforced streak rules:
-          // - 0 always resets
-          // - max +1 per day
-          // - no same-day multi increment
-          // - if gap >= 2 days and there is new activity, restart at 1
-          if (requestedStreak === 0) {
-            nextStreak = 0;
-          } else if (daysSince !== null && daysSince >= 2) {
-            nextStreak = requestedStreak > currentStreak ? 1 : 0;
-          } else if (daysSince === 1 && requestedStreak > currentStreak) {
-            nextStreak = currentStreak + 1;
-          } else if (daysSince === null && requestedStreak > 0) {
-            nextStreak = Math.max(1, currentStreak);
-          } else {
-            nextStreak = currentStreak;
-          }
-        }
-
-        const streakBonusXp = nextStreak > currentStreak ? STREAK_DAILY_BONUS_XP : 0;
-        const nextXpWithBonuses = nextXp + streakBonusXp;
-
-        await db
-          .prepare(
-            `INSERT INTO user_stats (user_id, xp, levels_completed, streak, updated_at)
-             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-             ON CONFLICT(user_id) DO UPDATE SET
-               xp = excluded.xp,
-               levels_completed = excluded.levels_completed,
-               streak = excluded.streak,
-               updated_at = CURRENT_TIMESTAMP`
-          )
-          .bind(user.id, nextXpWithBonuses, nextLevels, nextStreak)
-          .run();
-
-        return json(
-          {
-            data: {
-              ok: true,
-              stats: {
-                xp: nextXpWithBonuses,
-                levels_completed: nextLevels,
-                streak: nextStreak
-              },
-              awards: {
-                questions_xp: xpGain,
-                level_bonus_xp: levelBonusXp,
-                streak_bonus_xp: streakBonusXp,
-                total_xp_gain: xpGain + levelBonusXp + streakBonusXp
-              }
-            }
-          },
-          200,
+        return withError(
+          "Deprecated endpoint. Submit answers through POST /api/challenges/answer.",
+          410,
           request,
           env
         );
@@ -1045,6 +853,187 @@ export default {
         const topicKey = String(url.searchParams.get("topic_key") || "").trim() || undefined;
         const data = await listChallenges(db, { level, topicKey });
         return json({ data }, 200, request, env);
+      }
+
+      if (path === "/api/challenges/answer" && method === "POST") {
+        const user = await authenticateFromCookie(request, db);
+        if (!user) {
+          return withError("Unauthorized.", 401, request, env);
+        }
+
+        const body = await parseJson(request);
+        const questionId = Number(body?.question_id);
+        const selectedOptionIndex = Number(body?.selected_option_index);
+        if (
+          !Number.isInteger(questionId) || questionId <= 0
+          || !Number.isInteger(selectedOptionIndex) || selectedOptionIndex < 0 || selectedOptionIndex > 3
+        ) {
+          return withError("Invalid answer payload.", 400, request, env);
+        }
+
+        const question = await db
+          .prepare(
+            `SELECT id, level_no, correct_option_index, xp, option_a, option_b, option_c, option_d
+             FROM challenge_questions
+             WHERE id = ?`
+          )
+          .bind(questionId)
+          .first();
+        if (!question) {
+          return withError("Question not found.", 404, request, env);
+        }
+
+        const correctOptionIndex = Number(question.correct_option_index);
+        const correct = selectedOptionIndex === correctOptionIndex;
+        let alreadyCompleted = false;
+        let questionXpGain = 0;
+        let levelBonusXp = 0;
+        let streakBonusXp = 0;
+
+        const currentStats = await db
+          .prepare(
+            `SELECT xp, levels_completed, streak, unixepoch(updated_at) AS updated_at_epoch
+             FROM user_stats
+             WHERE user_id = ?`
+          )
+          .bind(user.id)
+          .first();
+
+        const currentXp = Number(currentStats?.xp || 0);
+        const currentLevels = Number(currentStats?.levels_completed || 0);
+        const currentStreak = Math.max(0, Number(currentStats?.streak || 0));
+        const lastStatsEpoch = Number(currentStats?.updated_at_epoch || 0);
+        const nowEpoch = Math.floor(Date.now() / 1000);
+        const todayDay = utcDayStampFromSeconds(nowEpoch);
+        const lastStatsDay = lastStatsEpoch > 0 ? utcDayStampFromSeconds(lastStatsEpoch) : null;
+        const daysSince = lastStatsDay === null ? null : todayDay - lastStatsDay;
+
+        let nextXp = currentXp;
+        let nextLevels = currentLevels;
+        let nextStreak = currentStreak;
+
+        if (correct) {
+          const insertCompletion = await db
+            .prepare(
+              `INSERT OR IGNORE INTO user_challenge_completions (user_id, question_id)
+               VALUES (?, ?)`
+            )
+            .bind(user.id, questionId)
+            .run();
+
+          const isNewCompletion = Number(insertCompletion?.meta?.changes || 0) > 0;
+          alreadyCompleted = !isNewCompletion;
+
+          if (isNewCompletion) {
+            questionXpGain = Math.max(0, Number(question.xp || 0));
+
+            if (lastStatsDay === null || (daysSince !== null && daysSince >= 2)) {
+              nextStreak = 1;
+              streakBonusXp = STREAK_DAILY_BONUS_XP;
+            } else if (daysSince === 1) {
+              nextStreak = currentStreak + 1;
+              streakBonusXp = STREAK_DAILY_BONUS_XP;
+            }
+
+            const levelNo = Number(question.level_no);
+            if (Number.isInteger(levelNo) && levelNo >= 1 && levelNo <= 6) {
+              const levelProgress = await db
+                .prepare(
+                  `SELECT COUNT(DISTINCT challenge_questions.id) AS required_count,
+                          COUNT(DISTINCT user_challenge_completions.question_id) AS done_count
+                   FROM challenge_questions
+                   LEFT JOIN user_challenge_completions
+                     ON user_challenge_completions.question_id = challenge_questions.id
+                    AND user_challenge_completions.user_id = ?
+                   WHERE challenge_questions.level_no = ?`
+                )
+                .bind(user.id, levelNo)
+                .first();
+
+              const requiredCount = Number(levelProgress?.required_count || 0);
+              const doneCount = Number(levelProgress?.done_count || 0);
+              if (requiredCount > 0 && doneCount >= requiredCount) {
+                const insertLevel = await db
+                  .prepare(
+                    `INSERT OR IGNORE INTO user_level_completions (user_id, level_no)
+                     VALUES (?, ?)`
+                  )
+                  .bind(user.id, levelNo)
+                  .run();
+                if (Number(insertLevel?.meta?.changes || 0) > 0) {
+                  levelBonusXp = LEVEL_COMPLETE_BONUS_XP;
+                }
+              }
+            }
+
+            const levelCountRow = await db
+              .prepare(
+                `SELECT COUNT(*) AS completed_levels
+                 FROM user_level_completions
+                 WHERE user_id = ?`
+              )
+              .bind(user.id)
+              .first();
+            nextLevels = Number(levelCountRow?.completed_levels || currentLevels);
+            nextXp = currentXp + questionXpGain + streakBonusXp + levelBonusXp;
+
+            await db
+              .prepare(
+                `INSERT INTO user_stats (user_id, xp, levels_completed, streak, updated_at)
+                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT(user_id) DO UPDATE SET
+                   xp = excluded.xp,
+                   levels_completed = excluded.levels_completed,
+                   streak = excluded.streak,
+                   updated_at = CURRENT_TIMESTAMP`
+              )
+              .bind(user.id, nextXp, nextLevels, nextStreak)
+              .run();
+          }
+        }
+
+        const latestStats = await db
+          .prepare(
+            `SELECT xp, levels_completed, streak
+             FROM user_stats
+             WHERE user_id = ?`
+          )
+          .bind(user.id)
+          .first();
+
+        const options = [
+          String(question.option_a || ""),
+          String(question.option_b || ""),
+          String(question.option_c || ""),
+          String(question.option_d || "")
+        ];
+        const correctOptionText = options[correctOptionIndex] || "";
+
+        return json(
+          {
+            data: {
+              question_id: questionId,
+              correct,
+              already_completed: alreadyCompleted,
+              correct_option_index: correctOptionIndex,
+              correct_option_text: correctOptionText,
+              awards: {
+                questions_xp: questionXpGain,
+                streak_bonus_xp: streakBonusXp,
+                level_bonus_xp: levelBonusXp,
+                total_xp_gain: questionXpGain + streakBonusXp + levelBonusXp
+              },
+              stats: {
+                xp: Number(latestStats?.xp || 0),
+                levels_completed: Number(latestStats?.levels_completed || 0),
+                streak: Math.max(0, Number(latestStats?.streak || 0))
+              }
+            }
+          },
+          200,
+          request,
+          env
+        );
       }
 
       const lessonsMatch = path.match(/^\/api\/topics\/(\d+)\/lessons$/);
