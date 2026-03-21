@@ -45,9 +45,15 @@ const I18N = {
     agent: "Agent",
     elite: "Elite",
     patentRecruit: "Recruit",
+    patentPrivate: "Private",
+    patentSpecialist: "Specialist",
     patentCorporal: "Corporal",
     patentSergeant: "Sergeant",
+    patentChief: "Chief Sergeant",
     patentLieutenant: "Lieutenant",
+    patentMajor: "Major",
+    patentColonel: "Colonel",
+    patentBrigadier: "Brigadier",
     patentCaptain: "Captain",
     patentGeneral: "General",
     moduleLocked: "Module locked",
@@ -122,9 +128,15 @@ const I18N = {
     agent: "Agente",
     elite: "Elite",
     patentRecruit: "Recruta",
+    patentPrivate: "Soldado",
+    patentSpecialist: "Especialista",
     patentCorporal: "Cabo",
     patentSergeant: "Sargento",
+    patentChief: "Subtenente",
     patentLieutenant: "Tenente",
+    patentMajor: "Major",
+    patentColonel: "Coronel",
+    patentBrigadier: "Brigadeiro",
     patentCaptain: "Capitão",
     patentGeneral: "General",
     moduleLocked: "Módulo bloqueado",
@@ -199,9 +211,15 @@ const I18N = {
     agent: "Agente",
     elite: "Elite",
     patentRecruit: "Recluta",
+    patentPrivate: "Soldado",
+    patentSpecialist: "Especialista",
     patentCorporal: "Cabo",
     patentSergeant: "Sargento",
+    patentChief: "Subteniente",
     patentLieutenant: "Teniente",
+    patentMajor: "Mayor",
+    patentColonel: "Coronel",
+    patentBrigadier: "Brigadier",
     patentCaptain: "Capitán",
     patentGeneral: "General",
     moduleLocked: "Módulo bloqueado",
@@ -982,20 +1000,38 @@ function countCorrectLessons() {
 
 function getPatentByXp(xp) {
   const value = Number(xp || 0);
-  if (value >= 5000) {
+  if (value >= 4200) {
     return { emoji: "🦅", label: t().patentGeneral };
   }
-  if (value >= 3000) {
+  if (value >= 3400) {
+    return { emoji: "🏵️", label: t().patentBrigadier };
+  }
+  if (value >= 2800) {
+    return { emoji: "🎖️", label: t().patentColonel };
+  }
+  if (value >= 2200) {
+    return { emoji: "🧭", label: t().patentMajor };
+  }
+  if (value >= 1700) {
     return { emoji: "🎖️", label: t().patentCaptain };
   }
-  if (value >= 1800) {
+  if (value >= 1300) {
     return { emoji: "⭐", label: t().patentLieutenant };
   }
   if (value >= 900) {
+    return { emoji: "🛡️", label: t().patentChief };
+  }
+  if (value >= 600) {
     return { emoji: "🛡️", label: t().patentSergeant };
   }
-  if (value >= 300) {
+  if (value >= 380) {
     return { emoji: "🪖", label: t().patentCorporal };
+  }
+  if (value >= 220) {
+    return { emoji: "🎯", label: t().patentSpecialist };
+  }
+  if (value >= 100) {
+    return { emoji: "🫡", label: t().patentPrivate };
   }
   return { emoji: "🎗️", label: t().patentRecruit };
 }
