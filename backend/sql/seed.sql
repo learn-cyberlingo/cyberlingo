@@ -124,7 +124,7 @@ SELECT
   ' - Micro Leccion ' || lessons.lesson_index
 FROM lessons;
 
-CREATE TEMP TABLE seed_challenge_scenarios (
+CREATE TABLE IF NOT EXISTS seed_challenge_scenarios (
   topic_key TEXT NOT NULL,
   level_no INTEGER NOT NULL,
   scenario_en TEXT NOT NULL,
@@ -182,7 +182,7 @@ VALUES
       ('system_architecture', 5, 'Business continuity plans are being updated for ransomware scenarios.', 'Planos de continuidade estao sendo atualizados para cenarios de ransomware.', 'Se actualizan planes de continuidad para escenarios de ransomware.'),
       ('system_architecture', 6, 'A post-incident redesign is removing high-risk single points.', 'Um redesenho pos-incidente esta removendo pontos unicos de alto risco.', 'Un rediseno posterior al incidente elimina puntos unicos de alto riesgo.');
 
-CREATE TEMP TABLE seed_challenge_templates (
+CREATE TABLE IF NOT EXISTS seed_challenge_templates (
   topic_key TEXT NOT NULL,
   cid_dimension TEXT NOT NULL,
   question_index INTEGER NOT NULL,
