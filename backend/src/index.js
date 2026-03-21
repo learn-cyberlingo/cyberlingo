@@ -273,6 +273,21 @@ async function createSession(db, userId) {
   return { token, expiresAt };
 }
 
+function describeServerError(error) {
+  const message = String(error?.message || error || "");
+
+  if (/Cannot read properties of undefined.*prepare/i.test(message)) {
+    return "Database binding is not configured on this Worker deployment.";
+  }
+
+  const missingTable = message.match(/no such table:\s*([a-zA-Z0-9_]+)/i);
+  if (missingTable) {
+    return `Database schema is missing table '${missingTable[1]}'. Apply remote migrations.`;
+  }
+
+  return null;
+}
+
 async function revokeSession(db, token) {
   if (!token) {
     return;
@@ -504,7 +519,7 @@ export default {
         const name = email.split("@")[0];
         const passwordHash = await hashPassword(password);
 
-        const insert = await db
+        await db
           .prepare(
             `INSERT INTO users (email, name, password_hash)
              VALUES (?, ?, ?)`
@@ -512,7 +527,11 @@ export default {
           .bind(email, name, passwordHash)
           .run();
 
-        const userId = Number(insert.meta.last_row_id);
+        const createdUser = await getUserByEmail(db, email);
+        const userId = Number(createdUser?.id);
+        if (!Number.isInteger(userId) || userId <= 0) {
+          throw new Error("Could not resolve created user id after signup.");
+        }
 
         await db
           .prepare(
@@ -755,6 +774,10 @@ export default {
       return withError("Not found.", 404, request, env);
     } catch (error) {
       console.error("Unhandled API error", error);
+      const detailed = describeServerError(error);
+      if (detailed) {
+        return withError(detailed, 500, request, env);
+      }
       return withError("Internal server error.", 500, request, env);
     }
   }
