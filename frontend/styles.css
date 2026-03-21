@@ -40,6 +40,7 @@ body {
 
 .auth-screen {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -109,7 +110,7 @@ body {
 .app-shell {
   width: min(960px, calc(100% - 1rem));
   margin: 0 auto;
-  padding: 0.8rem 0 6rem;
+  padding: 0.8rem 0 calc(6rem + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 0.8rem;
 }
@@ -861,7 +862,7 @@ body {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 0.72rem;
+  bottom: calc(0.72rem + env(safe-area-inset-bottom, 0px));
   width: min(920px, calc(100% - 1rem));
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -963,7 +964,9 @@ body {
   }
 
   .hero,
-  .hud {
+  .hud,
+  .screen,
+  .screen.active-screen {
     grid-column: 1 / -1;
   }
 
