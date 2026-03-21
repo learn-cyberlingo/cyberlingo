@@ -1,0 +1,12 @@
+PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS lessons_i18n;
+DROP TABLE IF EXISTS lessons;
+DROP TABLE IF EXISTS challenge_questions;
+DROP TABLE IF EXISTS topics_i18n;
+DROP TABLE IF EXISTS topics;
+DROP TABLE IF EXISTS levels_i18n;
+DROP TABLE IF EXISTS levels;
+DROP TABLE IF EXISTS user_stats;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS sessions;
+PRAGMA foreign_keys = ON;

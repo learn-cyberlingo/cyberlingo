@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# Cloudflare / Node
+.wrangler/
+backend/node_modules/
+backend/.wrangler/
+
+# Local env files
+.env
+.env.*

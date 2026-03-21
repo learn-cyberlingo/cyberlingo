@@ -1,0 +1,11 @@
+name = "cyberlingo-api"
+main = "src/index.js"
+compatibility_date = "2025-03-01"
+
+[vars]
+APP_ORIGIN = "http://localhost:4173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cyberlingo-db"
+database_id = "664a4896-7a24-4346-88c8-3133a0277ffa"

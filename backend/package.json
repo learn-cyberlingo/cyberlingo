@@ -1,0 +1,19 @@
+{
+  "name": "cyberlingo-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "d1:reset": "wrangler d1 execute cyberlingo-db --local --file=./sql/reset.sql",
+    "d1:migrate": "wrangler d1 execute cyberlingo-db --local --file=./sql/schema.sql",
+    "d1:seed": "wrangler d1 execute cyberlingo-db --local --file=./sql/seed.sql",
+    "d1:reset:remote": "wrangler d1 execute cyberlingo-db --remote --file=./sql/reset.sql",
+    "d1:migrate:remote": "wrangler d1 execute cyberlingo-db --remote --file=./sql/schema.sql",
+    "d1:seed:remote": "wrangler d1 execute cyberlingo-db --remote --file=./sql/seed.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.9.0"
+  }
+}

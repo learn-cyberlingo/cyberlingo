@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cyberlingo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <section class="auth-screen" id="auth-screen">
+      <article class="auth-card">
+        <h1 class="auth-title">Cyberlingo</h1>
+        <p class="auth-subtitle" id="auth-subtitle">Sign in or create your account to start learning.</p>
+
+        <form id="login-form" class="auth-form">
+          <label class="label" for="login-email">Email</label>
+          <input id="login-email" class="select" type="email" required />
+          <label class="label" for="login-password">Password</label>
+          <input id="login-password" class="select" type="password" minlength="6" required />
+          <button class="ghost-btn auth-submit" type="submit" id="auth-login-btn">Login</button>
+          <p class="auth-switch-row">
+            <span id="auth-register-prompt">No account yet?</span>
+            <button id="auth-open-register" class="auth-link-btn" type="button">Create Account</button>
+          </p>
+        </form>
+
+        <form id="signup-form" class="auth-form hidden">
+          <p id="auth-register-info" class="auth-register-info">
+            Create your account with email and password to start your learning journey.
+          </p>
+          <label class="label" for="signup-email">Email</label>
+          <input id="signup-email" class="select" type="email" required />
+          <label class="label" for="signup-password">Password</label>
+          <input id="signup-password" class="select" type="password" minlength="6" required />
+          <button class="ghost-btn auth-submit" type="submit" id="auth-signup-btn">Create Account</button>
+          <p class="auth-switch-row">
+            <button id="auth-open-login" class="auth-link-btn" type="button">Back to Login</button>
+          </p>
+        </form>
+
+        <p id="auth-feedback" class="auth-feedback" aria-live="polite"></p>
+      </article>
+    </section>
+
+    <main class="app-shell" id="app-shell" hidden>
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow" id="hero-eyebrow">Micro-Learning Journey</p>
+          <h1>Cyberlingo</h1>
+          <p class="subtitle" id="hero-subtitle">
+            Learn cybersecurity like a game: short lessons, practical challenges, and a 6-level progression.
+          </p>
+        </div>
+        <div class="mascot-card" aria-hidden="true">
+          <p class="mascot-emoji">🛡️🤖</p>
+        </div>
+      </header>
+
+      <section class="hud" aria-label="Game stats">
+        <article class="hud-item">
+          <p class="hud-label" id="hud-streak-label">Streak</p>
+          <p class="hud-value" id="hud-streak-value">🧊 0</p>
+        </article>
+        <article class="hud-item">
+          <p class="hud-label" id="hud-xp-label">XP</p>
+          <p class="hud-value" id="hud-xp-value">0</p>
+        </article>
+        <article class="hud-item">
+          <p class="hud-label" id="hud-rank-label">Rank</p>
+          <p class="hud-value" id="hud-rank-value">Rookie</p>
+        </article>
+      </section>
+
+      <div class="screen active-screen" id="learn-screen">
+        <section class="section journey" aria-labelledby="journey-title">
+          <div class="section-header">
+            <h2 id="journey-title">Your Journey</h2>
+            <span id="overall-progress">0% complete</span>
+          </div>
+          <p class="journey-hint" id="journey-hint">Follow the path. Complete the open checkpoint to unlock the next.</p>
+          <ol class="level-track" id="level-track"></ol>
+          <p id="lesson-feedback" class="lesson-feedback" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <div class="screen" id="topics-screen">
+        <section class="section" aria-labelledby="topics-title">
+          <div class="section-header">
+            <h2 id="topics-title">Topics</h2>
+          </div>
+          <div id="topic-grid" class="topic-grid"></div>
+        </section>
+      </div>
+
+      <div class="screen" id="ranking-screen">
+        <section class="section" id="ranking-section" aria-labelledby="ranking-title">
+          <div class="section-header">
+            <h2 id="ranking-title">Ranking</h2>
+          </div>
+          <ol class="ranking-list" id="ranking-list">
+            <li><span>1. ZeroCool</span><span>6420 XP</span></li>
+            <li><span>2. RootQueen</span><span>5880 XP</span></li>
+            <li><span>3. PacketNinja</span><span>5410 XP</span></li>
+            <li><span id="ranking-you-label">4. You</span><span id="ranking-you-xp">0 XP</span></li>
+          </ol>
+        </section>
+      </div>
+
+      <div class="screen" id="profile-screen">
+        <section class="section" id="profile-section" aria-labelledby="profile-title">
+          <div class="section-header">
+            <h2 id="profile-title">Profile</h2>
+          </div>
+          <div class="profile-grid">
+            <article class="profile-card">
+              <p class="profile-label" id="profile-unlocked-label">Unlocked modules</p>
+              <p class="profile-value" id="profile-unlocked">1</p>
+            </article>
+            <article class="profile-card">
+              <p class="profile-label" id="profile-levels-label">Completed levels</p>
+              <p class="profile-value" id="profile-levels">0</p>
+            </article>
+          </div>
+          <h3 class="profile-subtitle" id="profile-languages-title">Languages</h3>
+          <div class="language-emoji-picker" id="language-emoji-picker"></div>
+
+          <h3 class="profile-subtitle" id="profile-account-title">Account</h3>
+          <label class="label" id="profile-name-input-label" for="profile-name-input">Name</label>
+          <input id="profile-name-input" class="select" type="text" />
+          <label class="label" id="profile-email-input-label" for="profile-email-input">Email</label>
+          <input id="profile-email-input" class="select" type="email" />
+          <label class="label" id="profile-current-password-input-label" for="profile-current-password-input">Current password</label>
+          <input id="profile-current-password-input" class="select" type="password" minlength="6" />
+          <label class="label" id="profile-password-input-label" for="profile-password-input">Password</label>
+          <input id="profile-password-input" class="select" type="password" minlength="6" />
+          <button id="profile-save-btn" class="ghost-btn auth-submit" type="button">Save profile</button>
+          <button id="logout-btn" class="ghost-btn logout-btn" type="button">Logout</button>
+          <p id="profile-feedback" class="auth-feedback" aria-live="polite"></p>
+        </section>
+      </div>
+    </main>
+
+    <section id="challenge-screen" class="challenge-screen hidden" aria-live="polite">
+      <article class="challenge-card">
+        <header class="challenge-topbar">
+          <button id="challenge-close" class="challenge-x-btn" type="button" aria-label="Close challenge">✕</button>
+          <div class="challenge-progress-wrap">
+            <p id="challenge-progress" class="challenge-progress">Lesson 1 of 3</p>
+            <div class="challenge-progress-bar"><span id="challenge-progress-fill"></span></div>
+          </div>
+        </header>
+        <div class="challenge-body">
+          <h3 id="challenge-question" class="challenge-question"></h3>
+          <div id="challenge-options" class="challenge-options"></div>
+          <p id="challenge-status" class="challenge-status"></p>
+          <div id="challenge-celebration" class="challenge-celebration hidden" aria-hidden="true">🎉✨</div>
+        </div>
+        <footer class="challenge-footer">
+          <button id="challenge-check" class="challenge-check-btn" type="button" disabled>Check</button>
+        </footer>
+      </article>
+    </section>
+
+    <nav class="bottom-menu" id="bottom-menu" aria-label="Main" hidden>
+      <button id="menu-learn" class="menu-btn active" type="button">Learn</button>
+      <button id="menu-topics" class="menu-btn" type="button">Topics</button>
+      <button id="menu-ranking" class="menu-btn" type="button">Ranking</button>
+      <button id="menu-profile" class="menu-btn" type="button">Profile</button>
+    </nav>
+
+    <template id="topic-card-template">
+      <article class="topic-card">
+        <header>
+          <p class="topic-emoji"></p>
+          <div>
+            <p class="topic-category"></p>
+            <h3 class="topic-title"></h3>
+          </div>
+        </header>
+        <p class="topic-summary"></p>
+        <div class="topic-meta">
+          <span class="chip lessons-chip"></span>
+          <span class="chip difficulty-chip"></span>
+        </div>
+        <div class="topic-progress">
+          <div class="topic-progress-row">
+            <span class="topic-progress-label">Progress</span>
+            <span class="topic-progress-value">0%</span>
+          </div>
+          <div class="topic-progress-bar"><span class="topic-progress-fill"></span></div>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
