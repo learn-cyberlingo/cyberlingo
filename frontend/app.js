@@ -90,6 +90,7 @@ const I18N = {
     correctCelebrate: "Great job!",
     correctAlready: "Correct. Already completed.",
     correctWithXp: "Correct! +{xp} XP",
+    streakBonusWithXp: "🔥 Streak increased to {streak}! +{xp} XP bonus",
     incorrectNoXp: "Incorrect. No XP for this one.",
     taskDone: "Task completed.",
     taskRetry: "Task finished. Retry to get all answers correct.",
@@ -173,6 +174,7 @@ const I18N = {
     correctCelebrate: "Boa!",
     correctAlready: "Correto. Já concluído.",
     correctWithXp: "Correto! +{xp} XP",
+    streakBonusWithXp: "🔥 Sequência aumentou para {streak}! +{xp} XP de bônus",
     incorrectNoXp: "Incorreto. Sem XP nesta questão.",
     taskDone: "Tarefa concluída.",
     taskRetry: "Tarefa finalizada. Refaça para acertar todas.",
@@ -256,6 +258,7 @@ const I18N = {
     correctCelebrate: "¡Bien hecho!",
     correctAlready: "Correcto. Ya completado.",
     correctWithXp: "¡Correcto! +{xp} XP",
+    streakBonusWithXp: "🔥 ¡Racha aumentó a {streak}! +{xp} XP de bono",
     incorrectNoXp: "Incorrecto. Sin XP en esta pregunta.",
     taskDone: "Tarea completada.",
     taskRetry: "Tarea finalizada. Repite para acertar todas.",
@@ -472,6 +475,7 @@ function getFallbackTopics(lang) {
 const LEARN_LEVEL_COUNT = 6;
 const LESSONS_PER_LEVEL = 3;
 const XP_PER_CORRECT_LESSON = 40;
+const STREAK_DAILY_BONUS_XP = 10;
 const QUESTIONS_PER_TOPIC = LEARN_LEVEL_COUNT * LESSONS_PER_LEVEL;
 
 const CHALLENGE_BANK = {
@@ -726,6 +730,7 @@ const state = {
   lessonProgress: {},
   activeChallengeRun: null,
   currentStreak: 0,
+  streakBonusXp: 0,
   lastLessonDay: null,
   activeLanguage: "en",
   currentUser: null,
@@ -793,6 +798,7 @@ function applyStreakDecay() {
 }
 
 function registerLessonActivity() {
+  const previousStreak = Math.max(0, Number(state.currentStreak) || 0);
   const today = getTodayDayStamp();
   const daysSince = daysSinceLastLesson();
 
@@ -805,6 +811,17 @@ function registerLessonActivity() {
   }
 
   state.lastLessonDay = today;
+
+  const nextStreak = Math.max(0, Number(state.currentStreak) || 0);
+  const streakIncreased = nextStreak > previousStreak;
+  if (streakIncreased) {
+    state.streakBonusXp = Math.max(0, Number(state.streakBonusXp) || 0) + STREAK_DAILY_BONUS_XP;
+  }
+
+  return {
+    streakIncreased,
+    bonusXp: streakIncreased ? STREAK_DAILY_BONUS_XP : 0
+  };
 }
 
 async function apiRequest(path, { method = "GET", body, auth = false } = {}) {
@@ -998,6 +1015,12 @@ function countCorrectLessons() {
   return Object.values(state.lessonProgress).filter(Boolean).length;
 }
 
+function getTotalXp() {
+  const lessonXp = countCorrectLessons() * XP_PER_CORRECT_LESSON;
+  const bonusXp = Math.max(0, Number(state.streakBonusXp) || 0);
+  return lessonXp + bonusXp;
+}
+
 function getPatentByXp(xp) {
   const value = Number(xp || 0);
   if (value >= 4200) {
@@ -1098,6 +1121,7 @@ function readProgress() {
   state.topicProgress = {};
   state.lessonProgress = {};
   state.currentStreak = 0;
+  state.streakBonusXp = 0;
   state.lastLessonDay = null;
 
   try {
@@ -1138,6 +1162,11 @@ function readProgress() {
       state.currentStreak = streak;
     }
 
+    const streakBonusXp = Number(parsed.streakBonusXp);
+    if (Number.isFinite(streakBonusXp) && streakBonusXp >= 0) {
+      state.streakBonusXp = Math.floor(streakBonusXp);
+    }
+
     const lastLessonDay = Number(parsed.lastLessonDay);
     if (Number.isInteger(lastLessonDay) && lastLessonDay >= 0) {
       state.lastLessonDay = lastLessonDay;
@@ -1147,6 +1176,7 @@ function readProgress() {
     state.topicProgress = {};
     state.lessonProgress = {};
     state.currentStreak = 0;
+    state.streakBonusXp = 0;
     state.lastLessonDay = null;
   }
 
@@ -1165,6 +1195,7 @@ function persistProgress() {
       topicProgress: state.topicProgress,
       lessonProgress: state.lessonProgress,
       currentStreak: state.currentStreak,
+      streakBonusXp: state.streakBonusXp,
       lastLessonDay: state.lastLessonDay
     })
   );
@@ -1442,7 +1473,13 @@ function submitChallengeAnswer() {
     challengeStatus.textContent = `${t().correctCelebrate} ${alreadyComplete ? t().correctAlready : tr("correctWithXp", { xp: XP_PER_CORRECT_LESSON })}`;
     if (!alreadyComplete) {
       state.lessonProgress[current.challenge.id] = true;
-      registerLessonActivity();
+      const streakEvent = registerLessonActivity();
+      if (streakEvent.streakIncreased) {
+        challengeStatus.textContent = `${challengeStatus.textContent} • ${tr("streakBonusWithXp", {
+          streak: state.currentStreak,
+          xp: streakEvent.bonusXp
+        })}`;
+      }
       recomputeProgress();
     }
   } else {
@@ -1571,7 +1608,7 @@ function renderRanking(list) {
 
 function renderHud() {
   applyStreakDecay();
-  const xp = countCorrectLessons() * XP_PER_CORRECT_LESSON;
+  const xp = getTotalXp();
   const streak = Math.max(0, Number(state.currentStreak) || 0);
   const streakEmoji = streak > 0 ? "🔥" : "🧊";
   const patent = getPatentByXp(xp);
@@ -1662,7 +1699,7 @@ async function syncStats() {
   }
 
   const totalCompleted = Number(state.completedLevels || 0);
-  const xp = countCorrectLessons() * XP_PER_CORRECT_LESSON;
+  const xp = getTotalXp();
   applyStreakDecay();
   const streak = Math.max(0, Number(state.currentStreak) || 0);
 
