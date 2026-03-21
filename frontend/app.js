@@ -1554,11 +1554,9 @@ function openChallengeRun(level, topicId) {
 
 function renderTopics() {
   topicGrid.innerHTML = "";
-  const unlockedLevelCount = Math.min(LEARN_LEVEL_COUNT, Number(state.completedLevels || 0) + 1);
 
   state.topics.forEach((topic) => {
     const totalLessons = LEARN_LEVEL_COUNT * LESSONS_PER_LEVEL;
-    const availableLessons = Math.min(totalLessons, unlockedLevelCount * LESSONS_PER_LEVEL);
     const completedLessons = countCompletedLessonsForTopic(topic.id);
     const topicProgressPercent = totalLessons > 0
       ? Math.round((completedLessons / totalLessons) * 100)
@@ -1577,15 +1575,6 @@ function renderTopics() {
     }
     fragment.querySelector(".topic-title").textContent = topic.name;
     fragment.querySelector(".topic-summary").textContent = topic.summary;
-    fragment.querySelector(".lessons-chip").textContent = `${availableLessons}/${totalLessons} ${t().lessonsWord}`;
-    const difficultyNode = fragment.querySelector(".difficulty-chip");
-    if (topic.difficulty_focus) {
-      difficultyNode.textContent = topic.difficulty_focus;
-      difficultyNode.hidden = false;
-    } else {
-      difficultyNode.textContent = "";
-      difficultyNode.hidden = true;
-    }
     fragment.querySelector(".topic-progress-value").textContent = `${topicProgressPercent}%`;
     fragment.querySelector(".topic-progress-fill").style.width = `${topicProgressPercent}%`;
     card.classList.add("open-module");
