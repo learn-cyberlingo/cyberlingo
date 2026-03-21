@@ -1,5 +1,6 @@
 const SESSION_COOKIE_NAME = "cyberlingo_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+const PASSWORD_PBKDF2_ITERATIONS = 100000;
 const textEncoder = new TextEncoder();
 
 function parseAllowedOrigins(env) {
@@ -144,7 +145,7 @@ async function sha256Hex(value) {
   return bytesToHex(digest);
 }
 
-async function pbkdf2(password, saltBytes, iterations = 210000) {
+async function pbkdf2(password, saltBytes, iterations = PASSWORD_PBKDF2_ITERATIONS) {
   const keyMaterial = await crypto.subtle.importKey(
     "raw",
     textEncoder.encode(password),
@@ -168,7 +169,7 @@ async function pbkdf2(password, saltBytes, iterations = 210000) {
 }
 
 async function hashPassword(password) {
-  const iterations = 210000;
+  const iterations = PASSWORD_PBKDF2_ITERATIONS;
   const salt = new Uint8Array(16);
   crypto.getRandomValues(salt);
   const derived = await pbkdf2(password, salt, iterations);
@@ -198,20 +199,24 @@ function timingSafeEqual(a, b) {
 }
 
 async function verifyPassword(password, passwordHash) {
-  const [algorithm, iterationsRaw, saltRaw, hashRaw] = String(passwordHash).split("$");
-  if (algorithm !== "pbkdf2") {
+  try {
+    const [algorithm, iterationsRaw, saltRaw, hashRaw] = String(passwordHash).split("$");
+    if (algorithm !== "pbkdf2") {
+      return false;
+    }
+
+    const iterations = Number(iterationsRaw);
+    if (!Number.isInteger(iterations) || iterations <= 0 || iterations > PASSWORD_PBKDF2_ITERATIONS) {
+      return false;
+    }
+
+    const salt = fromBase64Url(saltRaw);
+    const expected = fromBase64Url(hashRaw);
+    const derived = await pbkdf2(password, salt, iterations);
+    return timingSafeEqual(derived, expected);
+  } catch {
     return false;
   }
-
-  const iterations = Number(iterationsRaw);
-  if (!Number.isInteger(iterations) || iterations <= 0) {
-    return false;
-  }
-
-  const salt = fromBase64Url(saltRaw);
-  const expected = fromBase64Url(hashRaw);
-  const derived = await pbkdf2(password, salt, iterations);
-  return timingSafeEqual(derived, expected);
 }
 
 async function parseJson(request) {
