@@ -701,6 +701,8 @@ export default {
         }
 
         const body = await parseJson(request);
+        const requestedXp = Number(body?.xp);
+        const requestedLevels = Number(body?.levels_completed);
         const requestedStreak = Number(body?.streak);
 
         const currentStats = await db
@@ -720,8 +722,19 @@ export default {
         const lastStatsDay = lastStatsEpoch > 0 ? utcDayStampFromSeconds(lastStatsEpoch) : null;
         const daysSince = lastStatsDay === null ? null : todayDay - lastStatsDay;
 
-        // Security hardening: never trust client-submitted XP/levels_completed.
-        // These values must be server-authoritative.
+        // Allow only monotonic and bounded progression from client-reported stats.
+        // This keeps UX consistent while reducing abusive jumps.
+        const MAX_XP_STEP_PER_SYNC = 120;
+        let nextXp = currentXp;
+        if (Number.isInteger(requestedXp) && requestedXp >= 0 && requestedXp > currentXp) {
+          nextXp = Math.min(requestedXp, currentXp + MAX_XP_STEP_PER_SYNC);
+        }
+
+        let nextLevels = currentLevels;
+        if (Number.isInteger(requestedLevels) && requestedLevels >= 0 && requestedLevels > currentLevels) {
+          nextLevels = Math.min(requestedLevels, 6);
+        }
+
         let nextStreak = currentStreak;
         if (Number.isInteger(requestedStreak) && requestedStreak >= 0) {
           // Server-enforced streak rules:
@@ -752,7 +765,7 @@ export default {
                streak = excluded.streak,
                updated_at = CURRENT_TIMESTAMP`
           )
-          .bind(user.id, currentXp, currentLevels, nextStreak)
+          .bind(user.id, nextXp, nextLevels, nextStreak)
           .run();
 
         return json(
@@ -760,8 +773,8 @@ export default {
             data: {
               ok: true,
               stats: {
-                xp: currentXp,
-                levels_completed: currentLevels,
+                xp: nextXp,
+                levels_completed: nextLevels,
                 streak: nextStreak
               }
             }
