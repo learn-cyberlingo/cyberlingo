@@ -228,7 +228,33 @@ async function parseJson(request) {
 }
 
 function validateEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const value = String(email || "").trim();
+  if (!value || value.length > 254 || value.includes(" ")) {
+    return false;
+  }
+
+  const atIndex = value.indexOf("@");
+  if (atIndex <= 0 || atIndex !== value.lastIndexOf("@") || atIndex === value.length - 1) {
+    return false;
+  }
+
+  const localPart = value.slice(0, atIndex);
+  const domainPart = value.slice(atIndex + 1);
+
+  if (!localPart || !domainPart || localPart.length > 64) {
+    return false;
+  }
+
+  if (domainPart.startsWith(".") || domainPart.endsWith(".") || domainPart.includes("..")) {
+    return false;
+  }
+
+  const lastDot = domainPart.lastIndexOf(".");
+  if (lastDot <= 0 || lastDot === domainPart.length - 1) {
+    return false;
+  }
+
+  return true;
 }
 
 function utcDayStampFromSeconds(seconds) {
