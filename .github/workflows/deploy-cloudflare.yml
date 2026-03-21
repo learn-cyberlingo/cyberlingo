@@ -19,7 +19,7 @@ jobs:
       APP_ORIGIN: ${{ secrets.APP_ORIGIN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -55,7 +55,7 @@ jobs:
       CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Deploy static frontend to Cloudflare Pages
         run: |
