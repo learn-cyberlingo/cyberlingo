@@ -861,31 +861,6 @@ body {
   font-size: 0.81rem;
 }
 
-.profile-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.5rem;
-}
-
-.profile-card {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
-  padding: 0.58rem 0.64rem;
-}
-
-.profile-label {
-  margin: 0;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-
-.profile-value {
-  margin: 0.15rem 0 0;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
 .profile-subtitle {
   margin: 0.72rem 0 0.2rem;
   font-size: 0.92rem;
@@ -995,9 +970,6 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .profile-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 1040px) {
@@ -1015,9 +987,6 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .profile-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

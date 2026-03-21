@@ -385,10 +385,6 @@ const rankingTitle = document.getElementById("ranking-title");
 const rankingList = document.getElementById("ranking-list");
 
 const profileTitle = document.getElementById("profile-title");
-const profileUnlockedLabel = document.getElementById("profile-unlocked-label");
-const profileLevelsLabel = document.getElementById("profile-levels-label");
-const profileUnlocked = document.getElementById("profile-unlocked");
-const profileLevels = document.getElementById("profile-levels");
 const profileAccountTitle = document.getElementById("profile-account-title");
 const profileNameInputLabel = document.getElementById("profile-name-input-label");
 const profileEmailInputLabel = document.getElementById("profile-email-input-label");
@@ -1155,8 +1151,6 @@ function applyUiText() {
 
   rankingTitle.textContent = dict.rankingTitle;
   profileTitle.textContent = dict.profileTitle;
-  profileUnlockedLabel.textContent = dict.unlockedModulesLabel;
-  profileLevelsLabel.textContent = dict.completedLevelsLabel;
   profileAccountTitle.textContent = dict.accountTitle;
   profileNameInputLabel.textContent = dict.nameLabel;
   profileEmailInputLabel.textContent = dict.emailLabel;
@@ -1541,7 +1535,6 @@ function renderRanking(list) {
 
 function renderHud() {
   applyStreakDecay();
-  const totalCompletedLevels = Number(state.completedLevels || 0);
   const xp = countCorrectLessons() * XP_PER_CORRECT_LESSON;
   const streak = Math.max(0, Number(state.currentStreak) || 0);
   const streakEmoji = streak > 0 ? "🔥" : "🧊";
@@ -1550,8 +1543,6 @@ function renderHud() {
   hudXpValue.textContent = String(xp);
   hudStreakValue.textContent = `${streakEmoji} ${streak}`;
   hudRankValue.textContent = `${patent.emoji} ${patent.label}`;
-  profileUnlocked.textContent = String(state.topics.length);
-  profileLevels.textContent = String(totalCompletedLevels);
 }
 
 function renderError(message) {
