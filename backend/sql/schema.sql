@@ -122,6 +122,13 @@ CREATE TABLE IF NOT EXISTS user_stats (
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_user_stats_xp ON user_stats(xp DESC);
 
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id INTEGER PRIMARY KEY,
+  active_language TEXT NOT NULL DEFAULT 'en' CHECK (active_language IN ('en', 'pt', 'es')),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS user_challenge_completions (
   user_id INTEGER NOT NULL,
   question_id INTEGER NOT NULL,

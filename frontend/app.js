@@ -492,9 +492,6 @@ function getFallbackTopics(lang) {
 
 const LEARN_LEVEL_COUNT = 6;
 const LESSONS_PER_LEVEL = 3;
-const XP_PER_CORRECT_LESSON = 40;
-const STREAK_DAILY_BONUS_XP = 10;
-const LEVEL_COMPLETE_BONUS_XP = 100;
 const QUESTIONS_PER_TOPIC = LEARN_LEVEL_COUNT * LESSONS_PER_LEVEL;
 
 const CHALLENGE_BANK = {
@@ -748,8 +745,8 @@ const state = {
   challengeCatalog: {},
   lessonProgress: {},
   activeChallengeRun: null,
+  serverXp: 0,
   currentStreak: 0,
-  streakBonusXp: 0,
   lastLessonDay: null,
   activeLanguage: "en",
   currentUser: null,
@@ -791,11 +788,6 @@ function playChallengeTransition() {
   challengeScreen.classList.add("step-animate");
 }
 
-function userScopedKey(base) {
-  const userId = state.currentUser?.id || "guest";
-  return `${base}:${userId}`;
-}
-
 function getTodayDayStamp() {
   const now = new Date();
   const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -833,13 +825,8 @@ function registerLessonActivity() {
 
   const nextStreak = Math.max(0, Number(state.currentStreak) || 0);
   const streakIncreased = nextStreak > previousStreak;
-  if (streakIncreased) {
-    state.streakBonusXp = Math.max(0, Number(state.streakBonusXp) || 0) + STREAK_DAILY_BONUS_XP;
-  }
-
   return {
-    streakIncreased,
-    bonusXp: streakIncreased ? STREAK_DAILY_BONUS_XP : 0
+    streakIncreased
   };
 }
 
@@ -1035,10 +1022,7 @@ function countCorrectLessons() {
 }
 
 function getTotalXp() {
-  const lessonXp = countCorrectLessons() * XP_PER_CORRECT_LESSON;
-  const bonusXp = Math.max(0, Number(state.streakBonusXp) || 0);
-  const levelBonusXp = Math.max(0, Number(state.completedLevels) || 0) * LEVEL_COMPLETE_BONUS_XP;
-  return lessonXp + bonusXp + levelBonusXp;
+  return Math.max(0, Number(state.serverXp) || 0);
 }
 
 function getPatentByXp(xp) {
@@ -1111,129 +1095,67 @@ function setLessonFeedback(message) {
   lessonFeedback.textContent = message;
 }
 
-function readPreferences() {
+function resetClientProgressState() {
+  state.completedLevels = 0;
+  state.topicProgress = {};
+  state.lessonProgress = {};
+  state.serverXp = 0;
+  state.currentStreak = 0;
+  state.lastLessonDay = null;
+}
+
+async function loadPreferencesFromServer() {
   if (!state.currentUser) {
     return;
   }
-
-  state.activeLanguage = "en";
-
   try {
-    const raw = localStorage.getItem(userScopedKey("cyberlingo.preferences"));
-    if (!raw) {
-      return;
-    }
-
-    const parsed = JSON.parse(raw);
-    if (SUPPORTED_LANGUAGES.includes(parsed.activeLanguage)) {
-      state.activeLanguage = parsed.activeLanguage;
-    }
-
+    const data = await apiRequest("/api/preferences/me", { auth: true });
+    const nextLanguage = String(data?.active_language || "").toLowerCase();
+    state.activeLanguage = SUPPORTED_LANGUAGES.includes(nextLanguage) ? nextLanguage : "en";
   } catch {
     state.activeLanguage = "en";
   }
 }
 
-function persistPreferences() {
+async function persistPreferencesToServer() {
   if (!state.currentUser) {
     return;
   }
-
-  localStorage.setItem(
-    userScopedKey("cyberlingo.preferences"),
-    JSON.stringify({
-      activeLanguage: state.activeLanguage
-    })
-  );
+  await apiRequest("/api/preferences/me", {
+    method: "PATCH",
+    auth: true,
+    body: { active_language: state.activeLanguage }
+  });
 }
 
-function readProgress() {
+async function loadStatsFromServer() {
   if (!state.currentUser) {
     return;
   }
 
-  state.completedLevels = 0;
-  state.topicProgress = {};
-  state.lessonProgress = {};
-  state.currentStreak = 0;
-  state.streakBonusXp = 0;
-  state.lastLessonDay = null;
+  const data = await apiRequest("/api/stats/me", { auth: true });
+  const stats = data?.stats || {};
+  state.serverXp = Number(stats.xp || 0);
+  state.currentStreak = Math.max(0, Number(stats.streak || 0));
+  state.completedLevels = Math.max(0, Number(stats.levels_completed || 0));
 
-  try {
-    const raw = localStorage.getItem(userScopedKey("cyberlingo.progress"));
-    if (!raw) {
-      return;
-    }
-
-    const parsed = JSON.parse(raw);
-    const legacyValue = Number(parsed.completedLevels);
-    if (Number.isInteger(legacyValue) && legacyValue >= 0) {
-      state.completedLevels = Math.min(legacyValue, state.levels.length);
-    }
-
-    if (parsed.topicProgress && typeof parsed.topicProgress === "object") {
-      state.topicProgress = parsed.topicProgress;
-    }
-    if (parsed.lessonProgress && typeof parsed.lessonProgress === "object") {
-      const nextLessonProgress = {};
-      Object.entries(parsed.lessonProgress).forEach(([key, value]) => {
-        if (typeof value === "boolean") {
-          nextLessonProgress[key] = value;
-          return;
-        }
-        if (value && typeof value === "object") {
-          Object.entries(value).forEach(([nestedKey, nestedValue]) => {
-            if (typeof nestedValue === "boolean") {
-              nextLessonProgress[nestedKey] = nestedValue;
-            }
-          });
-        }
-      });
-      state.lessonProgress = nextLessonProgress;
-    }
-
-    const streak = Number(parsed.currentStreak);
-    if (Number.isInteger(streak) && streak >= 0) {
-      state.currentStreak = streak;
-    }
-
-    const streakBonusXp = Number(parsed.streakBonusXp);
-    if (Number.isFinite(streakBonusXp) && streakBonusXp >= 0) {
-      state.streakBonusXp = Math.floor(streakBonusXp);
-    }
-
-    const lastLessonDay = Number(parsed.lastLessonDay);
-    if (Number.isInteger(lastLessonDay) && lastLessonDay >= 0) {
-      state.lastLessonDay = lastLessonDay;
-    }
-  } catch {
-    state.completedLevels = 0;
-    state.topicProgress = {};
-    state.lessonProgress = {};
-    state.currentStreak = 0;
-    state.streakBonusXp = 0;
+  const updatedAtEpoch = Number(stats.updated_at_epoch || 0);
+  if (Number.isInteger(updatedAtEpoch) && updatedAtEpoch > 0) {
+    state.lastLessonDay = utcDayStampFromSeconds(updatedAtEpoch);
+  } else {
     state.lastLessonDay = null;
   }
 
-  applyStreakDecay();
-}
-
-function persistProgress() {
-  if (!state.currentUser) {
-    return;
+  const completedIds = Array.isArray(data?.completed_question_ids) ? data.completed_question_ids : [];
+  const nextLessonProgress = {};
+  for (const id of completedIds) {
+    const numericId = Number(id);
+    if (Number.isInteger(numericId) && numericId > 0) {
+      nextLessonProgress[String(numericId)] = true;
+    }
   }
-
-  localStorage.setItem(
-    userScopedKey("cyberlingo.progress"),
-    JSON.stringify({
-      completedLevels: state.completedLevels,
-      topicProgress: state.topicProgress,
-      lessonProgress: state.lessonProgress,
-      currentStreak: state.currentStreak,
-      streakBonusXp: state.streakBonusXp,
-      lastLessonDay: state.lastLessonDay
-    })
-  );
+  state.lessonProgress = nextLessonProgress;
+  recomputeProgress();
 }
 
 function applyUiText() {
@@ -1330,8 +1252,11 @@ function renderLanguageControls() {
         return;
       }
       state.activeLanguage = lang;
-      persistPreferences();
-      refreshData();
+      persistPreferencesToServer()
+        .catch(() => {})
+        .finally(() => {
+          refreshData();
+        });
     });
     languageEmojiPicker.appendChild(button);
   });
@@ -1429,7 +1354,6 @@ function renderChallengeStep() {
     renderLevels();
     renderHud();
     renderTopics();
-    persistProgress();
     scheduleStatsSync();
     return;
   }
@@ -1516,30 +1440,13 @@ function submitChallengeAnswer() {
   if (correct) {
     challengeScreen.classList.add("is-correct");
     challengeCelebration.classList.remove("hidden");
-    challengeStatus.textContent = `${t().correctCelebrate} ${alreadyComplete ? t().correctAlready : tr("correctWithXp", { xp: XP_PER_CORRECT_LESSON })}`;
+    challengeStatus.textContent = alreadyComplete
+      ? `${t().correctCelebrate} ${t().correctAlready}`
+      : t().correctCelebrate;
     if (!alreadyComplete) {
-      const previousCompletedLevels = Math.max(0, Number(state.completedLevels) || 0);
       state.lessonProgress[current.challenge.id] = true;
-      const streakEvent = registerLessonActivity();
-      const bonusMessages = [];
-      if (streakEvent.streakIncreased) {
-        bonusMessages.push(tr("streakBonusWithXp", {
-          streak: state.currentStreak,
-          xp: streakEvent.bonusXp
-        }));
-      }
+      registerLessonActivity();
       recomputeProgress();
-      const levelGain = Math.max(0, Number(state.completedLevels || 0) - previousCompletedLevels);
-      if (levelGain > 0) {
-        const completedLevel = previousCompletedLevels + levelGain;
-        bonusMessages.push(tr("levelBonusWithXp", {
-          level: completedLevel,
-          xp: levelGain * LEVEL_COMPLETE_BONUS_XP
-        }));
-      }
-      if (bonusMessages.length) {
-        challengeStatus.textContent = `${challengeStatus.textContent} • ${bonusMessages.join(" • ")}`;
-      }
     }
   } else {
     const correctAnswer = run.shuffledOptions?.find((option) => option.isCorrect)?.text || "";
@@ -1562,7 +1469,6 @@ function submitChallengeAnswer() {
       renderLevels();
       renderHud();
       renderTopics();
-      persistProgress();
       scheduleStatsSync();
       return;
     }
@@ -1755,7 +1661,7 @@ async function syncStats() {
   const streak = Math.max(0, Number(state.currentStreak) || 0);
 
   try {
-    await apiRequest("/api/stats/me", {
+    const data = await apiRequest("/api/stats/me", {
       method: "PATCH",
       auth: true,
       body: {
@@ -1763,9 +1669,37 @@ async function syncStats() {
         streak
       }
     });
+    const stats = data?.stats || {};
+    state.serverXp = Number(stats.xp || 0);
+    state.currentStreak = Math.max(0, Number(stats.streak || 0));
+    state.completedLevels = Math.max(0, Number(stats.levels_completed || 0));
+
+    const awards = data?.awards || {};
+    const rewardMessages = [];
+    const streakBonusXp = Number(awards.streak_bonus_xp || 0);
+    const levelBonusXp = Number(awards.level_bonus_xp || 0);
+
+    if (streakBonusXp > 0) {
+      rewardMessages.push(tr("streakBonusWithXp", {
+        streak: state.currentStreak,
+        xp: streakBonusXp
+      }));
+    }
+    if (levelBonusXp > 0) {
+      rewardMessages.push(tr("levelBonusWithXp", {
+        level: state.completedLevels,
+        xp: levelBonusXp
+      }));
+    }
+    if (rewardMessages.length) {
+      setLessonFeedback(rewardMessages.join(" • "));
+    }
 
     const ranking = await apiRequest("/api/ranking", { auth: false });
     renderRanking(ranking);
+    renderHud();
+    renderLevels();
+    renderTopics();
   } catch {
     // Best-effort sync.
   }
@@ -1823,13 +1757,16 @@ async function refreshData() {
 }
 
 async function bootstrapAfterAuth() {
-  readPreferences();
-  readProgress();
-
+  resetClientProgressState();
+  await loadPreferencesFromServer();
   applyUserToProfile();
   showApp();
   setActiveScreen("learn");
   await refreshData();
+  await loadStatsFromServer();
+  renderLevels();
+  renderHud();
+  renderTopics();
 }
 
 async function initializeAuthSession() {

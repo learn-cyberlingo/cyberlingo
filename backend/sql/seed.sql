@@ -4,6 +4,7 @@ DELETE FROM lessons_i18n;
 DELETE FROM lessons;
 DELETE FROM user_challenge_completions;
 DELETE FROM user_level_completions;
+DELETE FROM user_preferences;
 DELETE FROM challenge_questions;
 DELETE FROM topics_i18n;
 DELETE FROM topics;

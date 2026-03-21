@@ -3,6 +3,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_PBKDF2_ITERATIONS = 100000;
 const PASSWORD_MIN_LENGTH = 10;
 const LEVEL_COMPLETE_BONUS_XP = 100;
+const STREAK_DAILY_BONUS_XP = 10;
 const textEncoder = new TextEncoder();
 
 function parseAllowedOrigins(env) {
@@ -337,6 +338,30 @@ async function getUserById(db, id) {
     .first();
 }
 
+async function getUserPreferences(db, userId) {
+  return db
+    .prepare(
+      `SELECT active_language
+       FROM user_preferences
+       WHERE user_id = ?`
+    )
+    .bind(userId)
+    .first();
+}
+
+async function upsertUserPreferences(db, userId, activeLanguage) {
+  await db
+    .prepare(
+      `INSERT INTO user_preferences (user_id, active_language, updated_at)
+       VALUES (?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(user_id) DO UPDATE SET
+         active_language = excluded.active_language,
+         updated_at = CURRENT_TIMESTAMP`
+    )
+    .bind(userId, activeLanguage)
+    .run();
+}
+
 async function createSession(db, userId) {
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
@@ -553,6 +578,9 @@ export default {
               "POST /api/auth/logout",
               "GET /api/auth/me",
               "PATCH /api/auth/me",
+              "GET /api/preferences/me",
+              "PATCH /api/preferences/me",
+              "GET /api/stats/me",
               "PATCH /api/stats/me",
               "GET /api/ranking",
               "GET /api/topics",
@@ -610,6 +638,8 @@ export default {
           )
           .bind(userId)
           .run();
+
+        await upsertUserPreferences(db, userId, "en");
 
         const user = await getUserById(db, userId);
         const session = await createSession(db, userId);
@@ -736,6 +766,82 @@ export default {
 
         const updated = await getUserById(db, user.id);
         return json({ data: { user: updated } }, 200, request, env);
+      }
+
+      if (path === "/api/preferences/me" && method === "GET") {
+        const user = await authenticateFromCookie(request, db);
+        if (!user) {
+          return withError("Unauthorized.", 401, request, env);
+        }
+        const prefs = await getUserPreferences(db, user.id);
+        return json(
+          { data: { active_language: prefs?.active_language || "en" } },
+          200,
+          request,
+          env
+        );
+      }
+
+      if (path === "/api/preferences/me" && method === "PATCH") {
+        const user = await authenticateFromCookie(request, db);
+        if (!user) {
+          return withError("Unauthorized.", 401, request, env);
+        }
+
+        const body = await parseJson(request);
+        const activeLanguage = String(body?.active_language || "").toLowerCase();
+        if (!["en", "pt", "es"].includes(activeLanguage)) {
+          return withError("Invalid active_language.", 400, request, env);
+        }
+
+        await upsertUserPreferences(db, user.id, activeLanguage);
+        return json({ data: { active_language: activeLanguage } }, 200, request, env);
+      }
+
+      if (path === "/api/stats/me" && method === "GET") {
+        const user = await authenticateFromCookie(request, db);
+        if (!user) {
+          return withError("Unauthorized.", 401, request, env);
+        }
+
+        const stats = await db
+          .prepare(
+            `SELECT xp, levels_completed, streak, unixepoch(updated_at) AS updated_at_epoch
+             FROM user_stats
+             WHERE user_id = ?`
+          )
+          .bind(user.id)
+          .first();
+
+        const completionsRows = await db
+          .prepare(
+            `SELECT question_id
+             FROM user_challenge_completions
+             WHERE user_id = ?`
+          )
+          .bind(user.id)
+          .all();
+
+        const completedQuestionIds = (completionsRows.results || [])
+          .map((row) => Number(row.question_id))
+          .filter((id) => Number.isInteger(id) && id > 0);
+
+        return json(
+          {
+            data: {
+              stats: {
+                xp: Number(stats?.xp || 0),
+                levels_completed: Number(stats?.levels_completed || 0),
+                streak: Number(stats?.streak || 0),
+                updated_at_epoch: Number(stats?.updated_at_epoch || 0)
+              },
+              completed_question_ids: completedQuestionIds
+            }
+          },
+          200,
+          request,
+          env
+        );
       }
 
       if (path === "/api/stats/me" && method === "PATCH") {
@@ -879,6 +985,9 @@ export default {
           }
         }
 
+        const streakBonusXp = nextStreak > currentStreak ? STREAK_DAILY_BONUS_XP : 0;
+        const nextXpWithBonuses = nextXp + streakBonusXp;
+
         await db
           .prepare(
             `INSERT INTO user_stats (user_id, xp, levels_completed, streak, updated_at)
@@ -889,7 +998,7 @@ export default {
                streak = excluded.streak,
                updated_at = CURRENT_TIMESTAMP`
           )
-          .bind(user.id, nextXp, nextLevels, nextStreak)
+          .bind(user.id, nextXpWithBonuses, nextLevels, nextStreak)
           .run();
 
         return json(
@@ -897,9 +1006,15 @@ export default {
             data: {
               ok: true,
               stats: {
-                xp: nextXp,
+                xp: nextXpWithBonuses,
                 levels_completed: nextLevels,
                 streak: nextStreak
+              },
+              awards: {
+                questions_xp: xpGain,
+                level_bonus_xp: levelBonusXp,
+                streak_bonus_xp: streakBonusXp,
+                total_xp_gain: xpGain + levelBonusXp + streakBonusXp
               }
             }
           },
