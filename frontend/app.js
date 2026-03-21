@@ -909,10 +909,8 @@ function buildChallengeCatalog(challenges) {
     if (!catalog[level][topicKey]) {
       catalog[level][topicKey] = [];
     }
-    const localized = getLocalizedCidQuestion(state.activeLanguage, topicKey, Number(row.question_index || 0));
-    const questionText = localized?.question || String(row.question_text || "");
-    const options = localized?.options
-      || [row.option_a, row.option_b, row.option_c, row.option_d].map((item) => String(item || ""));
+    const questionText = String(row.question_text || "");
+    const options = [row.option_a, row.option_b, row.option_c, row.option_d].map((item) => String(item || ""));
 
     catalog[level][topicKey].push({
       id: String(row.id),

@@ -4,6 +4,7 @@ DROP TABLE IF EXISTS lessons;
 DROP TABLE IF EXISTS user_challenge_completions;
 DROP TABLE IF EXISTS user_level_completions;
 DROP TABLE IF EXISTS user_preferences;
+DROP TABLE IF EXISTS challenge_questions_i18n;
 DROP TABLE IF EXISTS challenge_questions;
 DROP TABLE IF EXISTS topics_i18n;
 DROP TABLE IF EXISTS topics;

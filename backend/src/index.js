@@ -462,7 +462,7 @@ async function listLessonsByTopic(db, topicId, lang) {
   return results;
 }
 
-async function listChallenges(db, { level, topicKey } = {}) {
+async function listChallenges(db, { level, topicKey, lang } = {}) {
   const where = [];
   const binds = [];
 
@@ -478,21 +478,24 @@ async function listChallenges(db, { level, topicKey } = {}) {
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const statement = db.prepare(
     `SELECT
-       id,
-       topic_key,
-       level_no,
-       question_index,
-       cid_dimension,
-       question_text,
-       option_a,
-       option_b,
-       option_c,
-       option_d
+       challenge_questions.id,
+       challenge_questions.topic_key,
+       challenge_questions.level_no,
+       challenge_questions.question_index,
+       challenge_questions.cid_dimension,
+       COALESCE(challenge_questions_i18n.question_text, challenge_questions.question_text) AS question_text,
+       COALESCE(challenge_questions_i18n.option_a, challenge_questions.option_a) AS option_a,
+       COALESCE(challenge_questions_i18n.option_b, challenge_questions.option_b) AS option_b,
+       COALESCE(challenge_questions_i18n.option_c, challenge_questions.option_c) AS option_c,
+       COALESCE(challenge_questions_i18n.option_d, challenge_questions.option_d) AS option_d
      FROM challenge_questions
+     LEFT JOIN challenge_questions_i18n
+       ON challenge_questions_i18n.question_id = challenge_questions.id
+      AND challenge_questions_i18n.lang = ?
      ${whereSql}
      ORDER BY level_no, topic_key, question_index`
   );
-  const query = binds.length ? statement.bind(...binds) : statement;
+  const query = statement.bind(lang || "en", ...binds);
   const { results } = await query.all();
   return results;
 }
@@ -851,7 +854,7 @@ export default {
         const levelRaw = Number(url.searchParams.get("level"));
         const level = Number.isInteger(levelRaw) && levelRaw > 0 ? levelRaw : undefined;
         const topicKey = String(url.searchParams.get("topic_key") || "").trim() || undefined;
-        const data = await listChallenges(db, { level, topicKey });
+        const data = await listChallenges(db, { level, topicKey, lang });
         return json({ data }, 200, request, env);
       }
 
