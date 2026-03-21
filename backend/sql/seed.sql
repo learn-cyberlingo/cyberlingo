@@ -176,13 +176,3 @@ SELECT
 FROM templates
 CROSS JOIN levels
 ORDER BY templates.topic_key, levels.n, templates.question_index;
-
-INSERT INTO users (id, email, name, password_hash) VALUES
-  (1001, 'zerocool@cyberlingo.app', 'ZeroCool', 'seeded-bot-account'),
-  (1002, 'rootqueen@cyberlingo.app', 'RootQueen', 'seeded-bot-account'),
-  (1003, 'packetninja@cyberlingo.app', 'PacketNinja', 'seeded-bot-account');
-
-INSERT INTO user_stats (user_id, xp, levels_completed, streak) VALUES
-  (1001, 6420, 36, 18),
-  (1002, 5880, 31, 15),
-  (1003, 5410, 29, 12);
