@@ -616,6 +616,84 @@ const CID_QUESTIONS = {
   ]
 };
 
+const CID_QUESTIONS_I18N = {
+  pt: {
+    programming_languages: [
+      { question: "Em Programação, qual prática protege melhor dados confidenciais?", options: ["Armazenar credenciais em texto puro", "Criptografar dados sensíveis e restringir acesso", "Expor segredos em logs", "Compartilhar dump de produção"] },
+      { question: "Em Programação, o que ajuda a preservar a integridade?", options: ["Ignorar validação", "Validar entrada e aplicar verificações anti-tamper", "Pular revisão de código", "Editar produção sem controle"] },
+      { question: "Em Programação, o que melhora a disponibilidade da aplicação?", options: ["Criar ponto único de falha", "Usar health checks e tratamento de erro resiliente", "Desativar monitoramento", "Reiniciar manualmente sempre"] }
+    ],
+    operating_systems: [
+      { question: "Em Sistemas Operacionais, o que protege a confidencialidade?", options: ["Sem criptografia de disco", "Criptografia de disco e acesso restrito por conta", "Conta admin compartilhada", "Perfis públicos sem restrição"] },
+      { question: "Em Sistemas Operacionais, como preservar a integridade?", options: ["Executar binários não verificados", "Patching contínuo e secure boot", "Desativar logs", "Remover controle de permissões"] },
+      { question: "Em Sistemas Operacionais, o que sustenta a disponibilidade?", options: ["Não fazer backup", "Redundância e plano de recuperação testado", "Desativar alertas", "Bloquear todas as atualizações"] }
+    ],
+    network: [
+      { question: "Em Redes, o que garante confidencialidade no tráfego?", options: ["Protocolos em texto puro", "Criptografia de canal (TLS/VPN)", "Wi-Fi aberto sem autenticação", "Espelhamento público de pacotes"] },
+      { question: "Em Redes, qual controle reforça a integridade da comunicação?", options: ["Sem validação de mensagem", "Assinatura/autenticação criptográfica", "Open relay sem controle", "Ignorar validação de certificado"] },
+      { question: "Em Redes, o que melhora a disponibilidade?", options: ["Sem plano de DDoS", "Rate limit e arquitetura resiliente", "Apenas um provedor sem failover", "Sem contingência"] }
+    ],
+    databases: [
+      { question: "Em Banco de Dados, qual combinação está correta para confidencialidade?", options: ["Leitura pública total", "Least privilege e criptografia", "Conta root compartilhada", "Sem autenticação"] },
+      { question: "Em Banco de Dados, como proteger a integridade?", options: ["Escritas sem validação", "Constraints, transações e auditoria", "Desativar backups", "Sem controle de mudança"] },
+      { question: "Em Banco de Dados, o que garante disponibilidade?", options: ["Nó único sem réplica", "Replicação e restore testado", "Backup sem teste de restauração", "Recuperação apenas manual"] }
+    ],
+    cryptography: [
+      { question: "Em Criptografia, qual objetivo mapeia para confidencialidade?", options: ["Cifrar dados sensíveis", "Checksum sem segredo", "Expor chaves privadas", "Ignorar rotação de chaves"] },
+      { question: "Em Criptografia, qual mecanismo foca em integridade?", options: ["Transmissão em texto puro", "MAC/HMAC ou assinatura digital", "Sem gerenciamento de chaves", "Senha compartilhada"] },
+      { question: "Em Criptografia, como evitar indisponibilidade operacional?", options: ["Operações sem limite de custo", "Criptografia forte com desenho operacional e recuperação de chaves", "Remover observabilidade", "Bloquear acesso legítimo a chaves"] }
+    ],
+    system_architecture: [
+      { question: "Em Arquitetura de Sistemas, o que reforça a confidencialidade?", options: ["Confiança total entre serviços", "Segmentação e fronteiras de confiança", "APIs internas públicas", "Credenciais compartilhadas"] },
+      { question: "Em Arquitetura de Sistemas, o que protege a integridade?", options: ["Sem controle de mudança", "Artefatos assinados e pipeline imutável", "Hotfix manual sem rastreio", "Sem trilha de auditoria"] },
+      { question: "Em Arquitetura de Sistemas, o que sustenta a disponibilidade?", options: ["Uma única região", "Redundância, failover e planejamento de capacidade", "Sem playbook de incidente", "Sem observabilidade"] }
+    ]
+  },
+  es: {
+    programming_languages: [
+      { question: "En Programación, ¿qué práctica protege mejor los datos confidenciales?", options: ["Guardar credenciales en texto plano", "Cifrar datos sensibles y restringir acceso", "Exponer secretos en logs", "Compartir volcado de producción"] },
+      { question: "En Programación, ¿qué ayuda a preservar la integridad?", options: ["Ignorar validación", "Validar entradas y aplicar verificaciones anti-manipulación", "Saltar revisión de código", "Editar producción sin control"] },
+      { question: "En Programación, ¿qué mejora la disponibilidad de la aplicación?", options: ["Crear un punto único de falla", "Usar health checks y manejo de errores resiliente", "Desactivar monitoreo", "Reiniciar manualmente siempre"] }
+    ],
+    operating_systems: [
+      { question: "En Sistemas Operativos, ¿qué protege la confidencialidad?", options: ["Sin cifrado de disco", "Cifrado de disco y acceso restringido por cuenta", "Cuenta admin compartida", "Perfiles públicos sin restricción"] },
+      { question: "En Sistemas Operativos, ¿cómo preservar la integridad?", options: ["Ejecutar binarios no verificados", "Parcheo continuo y secure boot", "Desactivar logs", "Quitar control de permisos"] },
+      { question: "En Sistemas Operativos, ¿qué sostiene la disponibilidad?", options: ["No hacer backups", "Redundancia y plan de recuperación probado", "Desactivar alertas", "Bloquear todas las actualizaciones"] }
+    ],
+    network: [
+      { question: "En Redes, ¿qué garantiza la confidencialidad del tráfico?", options: ["Protocolos en texto plano", "Cifrado de canal (TLS/VPN)", "Wi-Fi abierto sin autenticación", "Espejado público de paquetes"] },
+      { question: "En Redes, ¿qué control refuerza la integridad de la comunicación?", options: ["Sin validación de mensajes", "Firma/autenticación criptográfica", "Open relay sin control", "Ignorar validación de certificados"] },
+      { question: "En Redes, ¿qué mejora la disponibilidad?", options: ["Sin plan de DDoS", "Rate limit y arquitectura resiliente", "Un solo proveedor sin failover", "Sin contingencia"] }
+    ],
+    databases: [
+      { question: "En Bases de Datos, ¿qué combinación es correcta para confidencialidad?", options: ["Lectura pública total", "Mínimo privilegio y cifrado", "Cuenta root compartida", "Sin autenticación"] },
+      { question: "En Bases de Datos, ¿cómo proteger la integridad?", options: ["Escrituras sin validación", "Restricciones, transacciones y auditoría", "Desactivar backups", "Sin control de cambios"] },
+      { question: "En Bases de Datos, ¿qué garantiza disponibilidad?", options: ["Nodo único sin réplica", "Replicación y restore probado", "Backup sin prueba de restauración", "Recuperación solo manual"] }
+    ],
+    cryptography: [
+      { question: "En Criptografía, ¿qué objetivo corresponde a confidencialidad?", options: ["Cifrar datos sensibles", "Checksum sin secreto", "Exponer claves privadas", "Ignorar rotación de claves"] },
+      { question: "En Criptografía, ¿qué mecanismo se enfoca en integridad?", options: ["Transmisión en texto plano", "MAC/HMAC o firma digital", "Sin gestión de claves", "Contraseña compartida"] },
+      { question: "En Criptografía, ¿cómo evitar indisponibilidad operativa?", options: ["Operaciones sin límite de costo", "Criptografía fuerte con diseño operativo y recuperación de claves", "Eliminar observabilidad", "Bloquear acceso legítimo a claves"] }
+    ],
+    system_architecture: [
+      { question: "En Arquitectura de Sistemas, ¿qué refuerza la confidencialidad?", options: ["Confianza total entre servicios", "Segmentación y límites de confianza", "APIs internas públicas", "Credenciales compartidas"] },
+      { question: "En Arquitectura de Sistemas, ¿qué protege la integridad?", options: ["Sin control de cambios", "Artefactos firmados y pipeline inmutable", "Hotfix manual sin trazabilidad", "Sin pista de auditoría"] },
+      { question: "En Arquitectura de Sistemas, ¿qué sostiene la disponibilidad?", options: ["Una sola región", "Redundancia, failover y planificación de capacidad", "Sin playbook de incidentes", "Sin observabilidad"] }
+    ]
+  }
+};
+
+function getLocalizedCidQuestion(lang, topicKey, questionIndex) {
+  if (lang === "en") {
+    return null;
+  }
+  const byTopic = CID_QUESTIONS_I18N[lang]?.[topicKey];
+  if (!Array.isArray(byTopic)) {
+    return null;
+  }
+  return byTopic[questionIndex - 1] || null;
+}
+
 const FILLER_TEMPLATES = [
   { suffix: "f1", question: "Which control should be prioritized first in a high-risk scenario?", options: ["Ignore risk", "Apply strongest feasible mitigating control", "Delay indefinitely", "Disable monitoring"], answer: 1 },
   { suffix: "f2", question: "What is the best response to repeated suspicious activity?", options: ["Do nothing", "Investigate, contain, and document", "Delete all logs", "Share credentials"], answer: 1 },
@@ -816,10 +894,15 @@ function buildChallengeCatalog(challenges) {
     if (!catalog[level][topicKey]) {
       catalog[level][topicKey] = [];
     }
+    const localized = getLocalizedCidQuestion(state.activeLanguage, topicKey, Number(row.question_index || 0));
+    const questionText = localized?.question || String(row.question_text || "");
+    const options = localized?.options
+      || [row.option_a, row.option_b, row.option_c, row.option_d].map((item) => String(item || ""));
+
     catalog[level][topicKey].push({
       id: String(row.id),
-      question: String(row.question_text || ""),
-      options: [row.option_a, row.option_b, row.option_c, row.option_d].map((item) => String(item || "")),
+      question: questionText,
+      options,
       answer: Number(row.correct_option_index),
       questionIndex: Number(row.question_index || 0)
     });
