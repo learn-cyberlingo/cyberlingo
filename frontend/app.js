@@ -1716,8 +1716,11 @@ async function syncStats() {
     return;
   }
 
-  const totalCompleted = Number(state.completedLevels || 0);
-  const xp = getTotalXp();
+  const completedQuestionIds = Object.entries(state.lessonProgress)
+    .filter(([, done]) => Boolean(done))
+    .map(([id]) => Number(id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+
   applyStreakDecay();
   const streak = Math.max(0, Number(state.currentStreak) || 0);
 
@@ -1726,8 +1729,7 @@ async function syncStats() {
       method: "PATCH",
       auth: true,
       body: {
-        xp,
-        levels_completed: totalCompleted,
+        completed_question_ids: completedQuestionIds,
         streak
       }
     });

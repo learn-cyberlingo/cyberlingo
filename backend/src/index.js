@@ -1,6 +1,8 @@
 const SESSION_COOKIE_NAME = "cyberlingo_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_PBKDF2_ITERATIONS = 100000;
+const PASSWORD_MIN_LENGTH = 10;
+const LEVEL_COMPLETE_BONUS_XP = 100;
 const textEncoder = new TextEncoder();
 
 function parseAllowedOrigins(env) {
@@ -18,7 +20,7 @@ function parseAllowedOrigins(env) {
 
 function isOriginAllowed(origin, env) {
   if (!origin) {
-    return true;
+    return false;
   }
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     return true;
@@ -257,13 +259,60 @@ function validateEmail(email) {
   return true;
 }
 
+function validatePasswordStrength(password) {
+  const value = String(password || "");
+  if (value.length < PASSWORD_MIN_LENGTH || value.length > 128) {
+    return false;
+  }
+  if (!/[a-z]/.test(value)) {
+    return false;
+  }
+  if (!/[A-Z]/.test(value)) {
+    return false;
+  }
+  if (!/[0-9]/.test(value)) {
+    return false;
+  }
+  if (!/[^A-Za-z0-9]/.test(value)) {
+    return false;
+  }
+  return true;
+}
+
 function utcDayStampFromSeconds(seconds) {
   return Math.floor(Number(seconds) / 86400);
 }
 
 function mustAllowOrigin(request, env) {
   const origin = request.headers.get("Origin") || "";
+  if (!origin) {
+    return false;
+  }
   return isOriginAllowed(origin, env);
+}
+
+function parseCompletedQuestionIds(input) {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+  const out = [];
+  const seen = new Set();
+  for (const raw of input) {
+    const id = Number(raw);
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) {
+      continue;
+    }
+    out.push(id);
+    seen.add(id);
+    if (out.length >= 500) {
+      break;
+    }
+  }
+  return out;
+}
+
+function placeholders(count) {
+  return Array.from({ length: count }, () => "?").join(", ");
 }
 
 async function getUserByEmail(db, email) {
@@ -302,21 +351,6 @@ async function createSession(db, userId) {
     .run();
 
   return { token, expiresAt };
-}
-
-function describeServerError(error) {
-  const message = String(error?.message || error || "");
-
-  if (/Cannot read properties of undefined.*prepare/i.test(message)) {
-    return "Database binding is not configured on this Worker deployment.";
-  }
-
-  const missingTable = message.match(/no such table:\s*([a-zA-Z0-9_]+)/i);
-  if (missingTable) {
-    return `Database schema is missing table '${missingTable[1]}'. Apply remote migrations.`;
-  }
-
-  return null;
 }
 
 async function revokeSession(db, token) {
@@ -538,8 +572,13 @@ export default {
         const email = String(body?.email || "").trim().toLowerCase();
         const password = String(body?.password || "");
 
-        if (!validateEmail(email) || password.length < 8) {
-          return withError("Use a valid email and password with at least 8 characters.", 400, request, env);
+        if (!validateEmail(email) || !validatePasswordStrength(password)) {
+          return withError(
+            "Use a valid email and a strong password (min 10 chars with upper, lower, number, and symbol).",
+            400,
+            request,
+            env
+          );
         }
 
         const existing = await getUserByEmail(db, email);
@@ -665,8 +704,13 @@ export default {
           }
         }
 
-        if (newPassword && newPassword.length < 8) {
-          return withError("New password must be at least 8 characters.", 400, request, env);
+        if (newPassword && !validatePasswordStrength(newPassword)) {
+          return withError(
+            "New password must be strong (min 10 chars with upper, lower, number, and symbol).",
+            400,
+            request,
+            env
+          );
         }
 
         if (nextEmail !== user.email) {
@@ -701,8 +745,7 @@ export default {
         }
 
         const body = await parseJson(request);
-        const requestedXp = Number(body?.xp);
-        const requestedLevels = Number(body?.levels_completed);
+        const completedQuestionIds = parseCompletedQuestionIds(body?.completed_question_ids);
         const requestedStreak = Number(body?.streak);
 
         const currentStats = await db
@@ -722,18 +765,99 @@ export default {
         const lastStatsDay = lastStatsEpoch > 0 ? utcDayStampFromSeconds(lastStatsEpoch) : null;
         const daysSince = lastStatsDay === null ? null : todayDay - lastStatsDay;
 
-        // Allow only monotonic and bounded progression from client-reported stats.
-        // This keeps UX consistent while reducing abusive jumps.
-        const MAX_XP_STEP_PER_SYNC = 120;
-        let nextXp = currentXp;
-        if (Number.isInteger(requestedXp) && requestedXp >= 0 && requestedXp > currentXp) {
-          nextXp = Math.min(requestedXp, currentXp + MAX_XP_STEP_PER_SYNC);
+        let xpGain = 0;
+        if (completedQuestionIds.length > 0) {
+          const existingSql = `SELECT question_id
+                               FROM user_challenge_completions
+                               WHERE user_id = ?
+                                 AND question_id IN (${placeholders(completedQuestionIds.length)})`;
+          const existingRows = await db
+            .prepare(existingSql)
+            .bind(user.id, ...completedQuestionIds)
+            .all();
+          const existingIds = new Set((existingRows.results || []).map((row) => Number(row.question_id)));
+          const candidateIds = completedQuestionIds.filter((id) => !existingIds.has(id));
+
+          if (candidateIds.length > 0) {
+            const questionsSql = `SELECT id, xp
+                                  FROM challenge_questions
+                                  WHERE id IN (${placeholders(candidateIds.length)})`;
+            const questionsRows = await db
+              .prepare(questionsSql)
+              .bind(...candidateIds)
+              .all();
+            const xpByQuestionId = new Map(
+              (questionsRows.results || []).map((row) => [Number(row.id), Number(row.xp || 0)])
+            );
+
+            for (const questionId of candidateIds) {
+              const questionXp = Number(xpByQuestionId.get(questionId) || 0);
+              if (questionXp <= 0) {
+                continue;
+              }
+              const insertCompletion = await db
+                .prepare(
+                  `INSERT OR IGNORE INTO user_challenge_completions (user_id, question_id)
+                   VALUES (?, ?)`
+                )
+                .bind(user.id, questionId)
+                .run();
+              if (Number(insertCompletion?.meta?.changes || 0) > 0) {
+                xpGain += questionXp;
+              }
+            }
+          }
         }
 
+        let levelBonusXp = 0;
         let nextLevels = currentLevels;
-        if (Number.isInteger(requestedLevels) && requestedLevels >= 0 && requestedLevels > currentLevels) {
-          nextLevels = Math.min(requestedLevels, 6);
+        const perLevelProgress = await db
+          .prepare(
+            `SELECT challenge_questions.level_no,
+                    COUNT(DISTINCT challenge_questions.id) AS required_count,
+                    COUNT(DISTINCT user_challenge_completions.question_id) AS done_count
+             FROM challenge_questions
+             LEFT JOIN user_challenge_completions
+               ON user_challenge_completions.question_id = challenge_questions.id
+              AND user_challenge_completions.user_id = ?
+             GROUP BY challenge_questions.level_no
+             ORDER BY challenge_questions.level_no`
+          )
+          .bind(user.id)
+          .all();
+
+        for (const row of perLevelProgress.results || []) {
+          const levelNo = Number(row.level_no);
+          const requiredCount = Number(row.required_count || 0);
+          const doneCount = Number(row.done_count || 0);
+          if (!Number.isInteger(levelNo) || levelNo < 1 || levelNo > 6) {
+            continue;
+          }
+          if (requiredCount <= 0 || doneCount < requiredCount) {
+            continue;
+          }
+          const insertLevel = await db
+            .prepare(
+              `INSERT OR IGNORE INTO user_level_completions (user_id, level_no)
+               VALUES (?, ?)`
+            )
+            .bind(user.id, levelNo)
+            .run();
+          if (Number(insertLevel?.meta?.changes || 0) > 0) {
+            levelBonusXp += LEVEL_COMPLETE_BONUS_XP;
+          }
         }
+
+        const levelCountRow = await db
+          .prepare(
+            `SELECT COUNT(*) AS completed_levels
+             FROM user_level_completions
+             WHERE user_id = ?`
+          )
+          .bind(user.id)
+          .first();
+        nextLevels = Number(levelCountRow?.completed_levels || 0);
+        const nextXp = currentXp + xpGain + levelBonusXp;
 
         let nextStreak = currentStreak;
         if (Number.isInteger(requestedStreak) && requestedStreak >= 0) {
@@ -818,10 +942,6 @@ export default {
       return withError("Not found.", 404, request, env);
     } catch (error) {
       console.error("Unhandled API error", error);
-      const detailed = describeServerError(error);
-      if (detailed) {
-        return withError(detailed, 500, request, env);
-      }
       return withError("Internal server error.", 500, request, env);
     }
   }

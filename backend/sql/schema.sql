@@ -122,6 +122,28 @@ CREATE TABLE IF NOT EXISTS user_stats (
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_user_stats_xp ON user_stats(xp DESC);
 
+CREATE TABLE IF NOT EXISTS user_challenge_completions (
+  user_id INTEGER NOT NULL,
+  question_id INTEGER NOT NULL,
+  completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, question_id),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY(question_id) REFERENCES challenge_questions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_challenge_completions_user ON user_challenge_completions(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_challenge_completions_question ON user_challenge_completions(question_id);
+
+CREATE TABLE IF NOT EXISTS user_level_completions (
+  user_id INTEGER NOT NULL,
+  level_no INTEGER NOT NULL CHECK (level_no BETWEEN 1 AND 6),
+  completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, level_no),
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_level_completions_user ON user_level_completions(user_id);
+
 CREATE TABLE IF NOT EXISTS sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
