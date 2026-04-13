@@ -14,6 +14,6 @@
     "d1:seed:remote": "wrangler d1 execute cyberlingo-db --remote --file=./sql/seed.sql"
   },
   "devDependencies": {
-    "wrangler": "^4.9.0"
+    "wrangler": "^4.81.1"
   }
 }
